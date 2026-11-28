@@ -112,6 +112,8 @@ class ModelCatalogOut(BaseModel):
     quantization: str | None
     category: str
     is_active: bool
+    country: str | None = None
+    year: int | None = None
 
 
 class OllamaDiscoveredModelOut(BaseModel):
@@ -143,6 +145,35 @@ class OllamaModelRegistration(BaseModel):
         return normalized
 
 
+def normalize_optional_parameter_size(value: str | None) -> str | None:
+    if value is None:
+        return None
+    normalized = value.strip()
+    return normalized or None
+
+
+MODEL_MIN_YEAR = 1950
+MODEL_COUNTRY_MAX_LENGTH = 120
+
+
+def validate_model_country(value: str) -> str:
+    normalized = value.strip()
+    if not normalized:
+        raise ValueError("Country cannot be empty.")
+    if len(normalized) > MODEL_COUNTRY_MAX_LENGTH:
+        raise ValueError(
+            f"Country must be at most {MODEL_COUNTRY_MAX_LENGTH} characters."
+        )
+    return normalized
+
+
+def validate_model_year(value: int) -> int:
+    max_year = datetime.now().year + 1
+    if value < MODEL_MIN_YEAR or value > max_year:
+        raise ValueError(f"Year must be between {MODEL_MIN_YEAR} and {max_year}.")
+    return value
+
+
 class ExternalModelCreate(BaseModel):
     name: str = Field(min_length=1, max_length=160)
     version: str = Field(min_length=1, max_length=80)
@@ -151,6 +182,19 @@ class ExternalModelCreate(BaseModel):
     category: str
     description: str = Field(min_length=1, max_length=2000)
     capabilities: list[str] = Field(default_factory=list)
+    parameter_size: str | None = Field(default=None, max_length=80)
+    country: str
+    year: int
+
+    @field_validator("country")
+    @classmethod
+    def normalize_country(cls, value: str) -> str:
+        return validate_model_country(value)
+
+    @field_validator("year")
+    @classmethod
+    def year_in_range(cls, value: int) -> int:
+        return validate_model_year(value)
 
     @field_validator("name", "version", "provider", "runtime", "description")
     @classmethod
@@ -159,6 +203,11 @@ class ExternalModelCreate(BaseModel):
         if not normalized:
             raise ValueError("This field cannot be empty.")
         return normalized
+
+    @field_validator("parameter_size")
+    @classmethod
+    def normalize_parameter_size(cls, value: str | None) -> str | None:
+        return normalize_optional_parameter_size(value)
 
     @field_validator("runtime")
     @classmethod
@@ -184,7 +233,29 @@ class ModelUpdate(BaseModel):
     category: str | None = None
     description: str | None = Field(default=None, max_length=2000)
     capabilities: list[str] | None = None
+    parameter_size: str | None = Field(default=None, max_length=80)
     is_active: bool | None = None
+    country: str | None = None
+    year: int | None = None
+
+    @field_validator("country")
+    @classmethod
+    def normalize_optional_country(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return validate_model_country(value)
+
+    @field_validator("year")
+    @classmethod
+    def optional_year_in_range(cls, value: int | None) -> int | None:
+        if value is None:
+            return None
+        return validate_model_year(value)
+
+    @field_validator("parameter_size")
+    @classmethod
+    def normalize_parameter_size(cls, value: str | None) -> str | None:
+        return normalize_optional_parameter_size(value)
 
     @field_validator("name", "version", "provider", "category", "is_active")
     @classmethod
@@ -214,6 +285,15 @@ class ModelUpdate(BaseModel):
         if any(item not in MODEL_CAPABILITIES for item in normalized):
             raise ValueError("Capabilities must be selected from the supported catalog.")
         return list(dict.fromkeys(normalized))
+
+
+class ExternalModelStatusOut(BaseModel):
+    model_id: int
+    configured: bool
+
+
+class ExternalModelStatusCollectionOut(BaseModel):
+    models: list[ExternalModelStatusOut]
 
 
 class APIConfigurationOut(BaseModel):

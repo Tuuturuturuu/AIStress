@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Iterator
+from datetime import datetime
 from http.cookies import SimpleCookie
 
 import httpx
@@ -134,6 +135,61 @@ def test_public_catalog_filters_only_active_models(db_session: Session) -> None:
     assert filtered.status_code == 200
     assert [item["model_id"] for item in filtered.json()] == [active.model_id]
     assert hidden_detail.status_code == 404
+
+
+def test_catalog_sort_options_use_name_as_secondary_order(db_session: Session) -> None:
+    cookie = create_account("sorter@example.com")
+    owner = db_session.scalar(
+        select(models.User).where(models.User.email == "sorter@example.com")
+    )
+    assert owner is not None
+
+    def external(name: str, provider: str, category: models.ModelCategory) -> models.AIModel:
+        return models.AIModel(
+            name=name,
+            version="1",
+            provider=provider,
+            runtime="OPENAI",
+            category=category,
+        )
+
+    def local(name: str, category: models.ModelCategory) -> models.AIModel:
+        return models.AIModel(
+            name=name,
+            version="latest",
+            provider="ollama",
+            runtime="OLLAMA",
+            runtime_model_name=name,
+            ollama_base_url="http://127.0.0.1:11434",
+            ollama_user_id=owner.user_id,
+            category=category,
+        )
+
+    db_session.add_all(
+        [
+            external("Delta", "beta", models.ModelCategory.VIDEO),
+            external("Alpha", "zeta", models.ModelCategory.ESPECIALIZADO_EN_RAZONAMIENTO),
+            external("Charlie", "beta", models.ModelCategory.AUDIO),
+            local("Echo", models.ModelCategory.CONVERSACIONAL),
+            local("Bravo", models.ModelCategory.AUDIO),
+        ]
+    )
+    db_session.commit()
+
+    def names(sort: str) -> list[str]:
+        response = api_call("GET", f"/api/models?sort={sort}", cookie=cookie)
+        assert response.status_code == 200
+        return [item["name"] for item in response.json()]
+
+    assert names("name") == ["Alpha", "Bravo", "Charlie", "Delta", "Echo"]
+    assert names("provider") == ["Charlie", "Delta", "Bravo", "Echo", "Alpha"]
+    # Local (Ollama) models first, then external, each group by name.
+    assert names("runtime") == ["Bravo", "Echo", "Alpha", "Charlie", "Delta"]
+    # Categories follow their English labels: Audio, Conversational, Reasoning, Video.
+    assert names("category") == ["Bravo", "Charlie", "Echo", "Alpha", "Delta"]
+
+    invalid = api_call("GET", "/api/models?sort=popularity", cookie=cookie)
+    assert invalid.status_code == 422
 
 
 def test_user_can_discover_and_register_private_ollama_model(
@@ -276,6 +332,8 @@ def test_model_management_requires_admin_and_external_category_is_manual(
             "runtime": "OPENAI",
             "category": "CONVERSACIONAL",
             "description": "Hosted model",
+            "country": "United States",
+            "year": 2024,
         },
         cookie=user_cookie,
     )
@@ -294,6 +352,8 @@ def test_model_management_requires_admin_and_external_category_is_manual(
             "category": "CONVERSACIONAL",
             "description": "Hosted conversational model",
             "capabilities": ["text", "tools"],
+            "country": "United States",
+            "year": 2024,
         },
         cookie=admin_cookie,
     )
@@ -473,3 +533,313 @@ def test_ollama_models_are_visible_but_do_not_accept_api_configurations(
         )
     )
     assert saved is None
+
+
+def external_model_payload(**overrides) -> dict:
+    payload = {
+        "name": "Hosted model",
+        "version": "1",
+        "provider": "OpenAI",
+        "runtime": "OPENAI",
+        "category": "CONVERSACIONAL",
+        "description": "Hosted conversational model",
+        "country": "United States",
+        "year": 2024,
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_external_model_parameter_size_is_optional_and_normalized(
+    db_session: Session,
+) -> None:
+    admin_cookie = add_admin(db_session)
+    with_size = api_call(
+        "POST",
+        "/api/admin/models",
+        payload=external_model_payload(name="Sized model", parameter_size="  70B "),
+        cookie=admin_cookie,
+    )
+    without_size = api_call(
+        "POST",
+        "/api/admin/models",
+        payload=external_model_payload(name="Undisclosed model"),
+        cookie=admin_cookie,
+    )
+    blank_size = api_call(
+        "POST",
+        "/api/admin/models",
+        payload=external_model_payload(name="Blank model", parameter_size="   "),
+        cookie=admin_cookie,
+    )
+    too_long = api_call(
+        "POST",
+        "/api/admin/models",
+        payload=external_model_payload(name="Too long", parameter_size="9" * 81),
+        cookie=admin_cookie,
+    )
+
+    assert with_size.status_code == 201
+    assert with_size.json()["parameter_size"] == "70B"
+    assert (
+        db_session.get(models.AIModel, with_size.json()["model_id"]).parameter_size
+        == "70B"
+    )
+    assert without_size.status_code == 201
+    assert without_size.json()["parameter_size"] is None
+    assert blank_size.status_code == 201
+    assert blank_size.json()["parameter_size"] is None
+    assert too_long.status_code == 422
+
+    updated = api_call(
+        "PATCH",
+        f"/api/admin/models/{without_size.json()['model_id']}",
+        payload={"parameter_size": " 8x7B "},
+        cookie=admin_cookie,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["parameter_size"] == "8x7B"
+    cleared = api_call(
+        "PATCH",
+        f"/api/admin/models/{with_size.json()['model_id']}",
+        payload={"parameter_size": ""},
+        cookie=admin_cookie,
+    )
+    assert cleared.status_code == 200
+    assert cleared.json()["parameter_size"] is None
+
+
+def test_external_model_country_and_year_are_persisted_and_listed(
+    db_session: Session,
+) -> None:
+    admin_cookie = add_admin(db_session)
+    created = api_call(
+        "POST",
+        "/api/admin/models",
+        payload=external_model_payload(
+            name="Located model", country="  France ", year=2023
+        ),
+        cookie=admin_cookie,
+    )
+
+    assert created.status_code == 201
+    assert created.json()["country"] == "France"
+    assert created.json()["year"] == 2023
+    saved = db_session.get(models.AIModel, created.json()["model_id"])
+    assert saved.country == "France"
+    assert saved.year == 2023
+
+    catalog = api_call("GET", "/api/models")
+    assert catalog.status_code == 200
+    listed = next(
+        item
+        for item in catalog.json()
+        if item["model_id"] == created.json()["model_id"]
+    )
+    assert listed["country"] == "France"
+    assert listed["year"] == 2023
+
+    detail = api_call("GET", f"/api/models/{created.json()['model_id']}")
+    assert detail.status_code == 200
+    assert detail.json()["country"] == "France"
+    assert detail.json()["year"] == 2023
+
+    admin_catalog = api_call("GET", "/api/admin/models", cookie=admin_cookie)
+    assert admin_catalog.status_code == 200
+    assert admin_catalog.json()[0]["country"] == "France"
+    assert admin_catalog.json()[0]["year"] == 2023
+
+
+def test_external_model_country_and_year_are_required_and_validated(
+    db_session: Session,
+) -> None:
+    admin_cookie = add_admin(db_session)
+    without_country = external_model_payload(name="No country")
+    without_country.pop("country")
+    without_year = external_model_payload(name="No year")
+    without_year.pop("year")
+    next_year = datetime.now().year + 1
+
+    invalid_payloads = [
+        without_country,
+        without_year,
+        external_model_payload(name="Blank country", country="   "),
+        external_model_payload(name="Empty country", country=""),
+        external_model_payload(name="Long country", country="x" * 121),
+        external_model_payload(name="Old model", year=1949),
+        external_model_payload(name="Future model", year=next_year + 1),
+        external_model_payload(name="Null country", country=None),
+        external_model_payload(name="Null year", year=None),
+    ]
+    for payload in invalid_payloads:
+        response = api_call(
+            "POST", "/api/admin/models", payload=payload, cookie=admin_cookie
+        )
+        assert response.status_code == 422, payload["name"]
+
+    lower_bound = api_call(
+        "POST",
+        "/api/admin/models",
+        payload=external_model_payload(name="Oldest model", year=1950),
+        cookie=admin_cookie,
+    )
+    upper_bound = api_call(
+        "POST",
+        "/api/admin/models",
+        payload=external_model_payload(
+            name="Next year model", year=next_year, country="x" * 120
+        ),
+        cookie=admin_cookie,
+    )
+    assert lower_bound.status_code == 201
+    assert upper_bound.status_code == 201
+    assert len(db_session.scalars(select(models.AIModel)).all()) == 2
+
+
+def test_admin_can_update_external_model_country_and_year(
+    db_session: Session,
+) -> None:
+    admin_cookie = add_admin(db_session)
+    created = api_call(
+        "POST",
+        "/api/admin/models",
+        payload=external_model_payload(),
+        cookie=admin_cookie,
+    )
+    assert created.status_code == 201
+    model_id = created.json()["model_id"]
+
+    updated = api_call(
+        "PATCH",
+        f"/api/admin/models/{model_id}",
+        payload={"country": " China ", "year": 2025},
+        cookie=admin_cookie,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["country"] == "China"
+    assert updated.json()["year"] == 2025
+    saved = db_session.get(models.AIModel, model_id)
+    db_session.refresh(saved)
+    assert saved.country == "China"
+    assert saved.year == 2025
+
+    untouched = api_call(
+        "PATCH",
+        f"/api/admin/models/{model_id}",
+        payload={"description": "Only description"},
+        cookie=admin_cookie,
+    )
+    assert untouched.status_code == 200
+    assert untouched.json()["country"] == "China"
+    assert untouched.json()["year"] == 2025
+
+    for payload in (
+        {"country": "   "},
+        {"country": "x" * 121},
+        {"year": 1949},
+        {"year": datetime.now().year + 2},
+    ):
+        rejected = api_call(
+            "PATCH",
+            f"/api/admin/models/{model_id}",
+            payload=payload,
+            cookie=admin_cookie,
+        )
+        assert rejected.status_code == 422, payload
+
+    catalog = api_call("GET", "/api/models")
+    assert catalog.json()[0]["country"] == "China"
+    assert catalog.json()[0]["year"] == 2025
+
+
+def test_external_status_reports_user_and_organization_configurations(
+    db_session: Session,
+) -> None:
+    solo_cookie = create_account("solo@example.com")
+    member_cookie = create_account("member@example.com")
+    unconfigured_cookie = create_account("nobody@example.com")
+    solo = db_session.scalar(
+        select(models.User).where(models.User.email == "solo@example.com")
+    )
+    member = db_session.scalar(
+        select(models.User).where(models.User.email == "member@example.com")
+    )
+    assert solo is not None and member is not None
+
+    organization = models.Organization(
+        name="Shared org",
+        description="Organization with shared configurations",
+        address="Main street 1",
+    )
+    db_session.add(organization)
+    db_session.flush()
+    member.org_id = organization.org_id
+
+    user_configured = models.AIModel(
+        name="User configured",
+        version="1",
+        provider="openai",
+        runtime="OPENAI",
+        category=models.ModelCategory.CONVERSACIONAL,
+    )
+    org_configured = models.AIModel(
+        name="Org configured",
+        version="1",
+        provider="anthropic",
+        runtime="ANTHROPIC",
+        category=models.ModelCategory.CONVERSACIONAL,
+    )
+    inactive = models.AIModel(
+        name="Inactive external",
+        version="1",
+        provider="other",
+        runtime="OTHER",
+        category=models.ModelCategory.CONVERSACIONAL,
+        is_active=False,
+    )
+    ollama_model = models.AIModel(
+        name="Local model",
+        version="latest",
+        provider="local",
+        runtime="OLLAMA",
+        runtime_model_name="local:latest",
+        ollama_base_url="http://127.0.0.1:11434",
+        ollama_user_id=solo.user_id,
+        category=models.ModelCategory.CONVERSACIONAL,
+    )
+    db_session.add_all([user_configured, org_configured, inactive, ollama_model])
+    db_session.flush()
+    db_session.add_all(
+        [
+            models.Configuration(
+                user_id=solo.user_id, model_id=user_configured.model_id
+            ),
+            models.Configuration(
+                organization_id=organization.org_id,
+                model_id=org_configured.model_id,
+            ),
+        ]
+    )
+    db_session.commit()
+
+    def statuses(cookie: str) -> dict[int, bool]:
+        response = api_call("GET", "/api/models/status/external", cookie=cookie)
+        assert response.status_code == 200
+        assert set(response.json()) == {"models"}
+        return {
+            item["model_id"]: item["configured"] for item in response.json()["models"]
+        }
+
+    assert statuses(solo_cookie) == {
+        user_configured.model_id: True,
+        org_configured.model_id: False,
+    }
+    assert statuses(member_cookie) == {
+        user_configured.model_id: False,
+        org_configured.model_id: True,
+    }
+    assert statuses(unconfigured_cookie) == {
+        user_configured.model_id: False,
+        org_configured.model_id: False,
+    }
+    assert api_call("GET", "/api/models/status/external").status_code == 401

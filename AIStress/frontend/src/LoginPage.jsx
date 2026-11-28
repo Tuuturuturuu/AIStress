@@ -1,18 +1,8 @@
 import { useState } from 'react'
 import { Link as RouterLink, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  Container,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material'
+import { Alert, Box, Button, CircularProgress, TextField, Typography } from '@mui/material'
 import { ApiError, request } from './api.js'
+import AppHeader from './AppHeader.jsx'
 import { useAuth } from './useAuth.js'
 import './AuthPages.css'
 
@@ -50,14 +40,27 @@ function LoginPage() {
   }
 
   return (
-    <Container maxWidth="sm" className="auth-container">
-      <Card className="status-card">
-        <CardContent>
-          <Stack spacing={3} component="form" onSubmit={submitLogin}>
-            <Box>
-              <Typography variant="overline" color="primary" fontWeight={800}>AIStress</Typography>
-              <Typography variant="h4" component="h1" fontWeight={800}>Log in</Typography>
-            </Box>
+    <>
+      <AppHeader />
+      <Box component="main" className="page-container auth-main">
+        <Box className="auth-panel">
+          <Box className="auth-header">
+            <Typography variant="h3" component="h1" className="auth-title">
+              Log in
+            </Typography>
+            <Typography className="auth-subtitle">
+              Welcome back. Enter your details to continue.
+            </Typography>
+          </Box>
+          <Box component="form" onSubmit={submitLogin} className="auth-form">
+            {location.state?.registrationSuccess && (
+              <Alert severity="success">Account created. You can now log in.</Alert>
+            )}
+            {location.state?.registrationLoginError && (
+              <Alert severity="warning">
+                Automatic login failed: {location.state.registrationLoginError}
+              </Alert>
+            )}
             {error && <Alert severity="error">{error}</Alert>}
             <TextField
               label="Email"
@@ -77,25 +80,28 @@ function LoginPage() {
               required
               fullWidth
             />
-            <Button type="submit" variant="contained" disabled={busy || loading}>
-              {busy ? <CircularProgress size={22} color="inherit" /> : 'Log in'}
+            <Button
+              type="submit"
+              variant="contained"
+              size="large"
+              fullWidth
+              disabled={busy || loading}
+              className="auth-submit"
+            >
+              {busy ? (
+                <CircularProgress size={22} color="inherit" aria-label="Logging in" />
+              ) : (
+                'Log in'
+              )}
             </Button>
-            {location.state?.registrationSuccess && (
-              <Alert severity="success">Account created. You can now log in.</Alert>
-            )}
-            {location.state?.registrationLoginError && (
-              <Alert severity="warning">
-                Automatic login failed: {location.state.registrationLoginError}
-              </Alert>
-            )}
-            <Typography variant="body2" textAlign="center">
-              Don&apos;t have an account?{' '}
-              <RouterLink to="/sign-in">Sign up</RouterLink>
-            </Typography>
-          </Stack>
-        </CardContent>
-      </Card>
-    </Container>
+          </Box>
+          <Typography variant="body2" className="auth-footer">
+            Don&apos;t have an account?
+            <RouterLink to="/sign-in">Sign up</RouterLink>
+          </Typography>
+        </Box>
+      </Box>
+    </>
   )
 }
 

@@ -1,56 +1,553 @@
+/*
+ * Models catalog page. Colors, radii and spacing come from the tokens in index.css.
+ */
+
+/* ---------- Header ---------- */
+
+.models-server-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.models-server-status__label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.models-refresh-button {
+  min-width: 148px !important;
+}
+
+.models-refresh-icon--spinning {
+  animation: models-spin 0.9s linear infinite;
+}
+
+@keyframes models-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .models-refresh-icon--spinning {
+    animation-duration: 2.4s;
+  }
+}
+
+.models-status-error {
+  margin: calc(-1 * var(--space-5)) 0 var(--space-5) !important;
+}
+
+/* ---------- Status dot (connection colors only) ---------- */
+
+.models-status-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-subtle);
+}
+
+.models-status-dot--success {
+  background: var(--color-success);
+}
+
+.models-status-dot--warning {
+  background: var(--color-warning);
+}
+
+.models-status-dot--danger {
+  background: var(--color-danger);
+}
+
+.models-connection-chip .MuiChip-icon {
+  margin-left: 10px;
+  margin-right: -2px;
+}
+
+.models-connection-chip.MuiChip-sizeSmall .MuiChip-icon {
+  margin-left: 8px;
+  margin-right: -2px;
+}
+
+/* ---------- Chips (monochrome) ---------- */
+
+.models-meta-chip.MuiChip-root {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.models-deployment-chip.MuiChip-root,
+.models-connection-chip.MuiChip-root {
+  border-color: var(--color-border-strong);
+  color: var(--color-text);
+  background: var(--color-surface);
+}
+
+.models-tag-chip.MuiChip-root {
+  border-color: var(--color-border);
+  color: var(--color-muted);
+  background: var(--color-surface);
+}
+
+.model-chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+/* ---------- Search + layout ---------- */
+
+.models-search-field {
+  margin-bottom: var(--space-6) !important;
+}
+
+.models-search-icon {
+  color: var(--color-subtle);
+}
+
+.models-alert {
+  margin-bottom: var(--space-5);
+}
+
 .models-catalog-layout {
   display: grid;
-  grid-template-columns: minmax(230px, 280px) minmax(0, 1fr);
-  gap: 24px;
+  /* Fixed 240px sidebar; the results column may shrink below its content width. */
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--space-5);
   align-items: start;
 }
 
+/* ---------- Filter panel ---------- */
+
 .models-filter-panel {
   position: sticky;
-  top: 20px;
+  top: var(--space-5);
+  display: grid;
+  gap: var(--space-5);
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
 }
+
+.models-filter-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+.models-filter-header .MuiButton-root {
+  margin-right: calc(-1 * var(--space-2));
+  color: var(--color-muted);
+}
+
+.models-filter-header .MuiButton-root:hover {
+  color: var(--color-text);
+}
+
+.models-filter-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.models-filter-label {
+  margin: 0 0 var(--space-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-subtle);
+}
+
+/* ---------- Results ---------- */
+
+.models-results {
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+
+.models-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+/* Count + sort share the left side; the view tabs sit on the bottom border. */
+.models-toolbar-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+  padding-bottom: calc(var(--space-1) / 2);
+}
+
+.models-count {
+  color: var(--color-muted);
+  white-space: nowrap;
+}
+
+.models-sort-control.MuiFormControl-root {
+  width: 168px;
+  max-width: 100%;
+}
+
+.models-count strong {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+/* Tabs sit on the toolbar's own bottom border. */
+.models-view-tabs.MuiTabs-root {
+  border-bottom: 0;
+  margin-bottom: -1px;
+}
+
+.models-loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-8) 0;
+  color: var(--color-muted);
+}
+
+.models-empty {
+  display: grid;
+  gap: var(--space-1);
+  padding: var(--space-7) var(--space-5);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  text-align: center;
+}
+
+/* ---------- Cards ---------- */
 
 .models-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: var(--space-4);
 }
 
-.models-search-row {
+.model-card.MuiCard-root {
+  height: 100%;
+  cursor: pointer;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  box-shadow: none;
+  transition: border-color 120ms ease;
+}
+
+.model-card.MuiCard-root:hover {
+  border-color: var(--color-black);
+}
+
+.model-card.MuiCard-root:focus-visible {
+  outline: 2px solid var(--color-black);
+  outline-offset: 2px;
+}
+
+.model-card-content.MuiCardContent-root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  height: 100%;
+}
+
+.model-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.model-card-title {
+  display: flex;
+  flex: 1 1 140px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.model-card-name.MuiTypography-root {
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+.model-card-version.MuiTypography-root {
+  color: var(--color-subtle);
+  font-weight: 500;
+}
+
+.model-card-badges {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+  max-width: 100%;
+}
+
+.model-card-description.MuiTypography-root {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  line-clamp: 3;
+  text-align: left;
+  color: var(--color-muted);
+}
+
+.model-card-meta {
+  margin-top: auto;
+}
+
+/* ---------- Table ---------- */
+
+/*
+ * The table must fit the results column (~930px at a 1280px viewport) without scrolling.
+ * Auto layout with compact horizontal padding; long text wraps instead of forcing width.
+ * Narrow viewports still fall back to horizontal scroll inside the container.
+ */
+.models-table-container.MuiTableContainer-root {
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.models-table.MuiTable-root {
+  table-layout: auto;
   width: 100%;
 }
 
-.models-search-field .MuiInputBase-root {
-  min-height: 44px;
+.models-table .MuiTableCell-root {
+  padding: var(--space-3);
+  vertical-align: middle;
 }
 
+.models-table .MuiTableCell-root:first-child {
+  padding-left: var(--space-4);
+}
+
+.models-table .MuiTableCell-root:last-child {
+  padding-right: var(--space-4);
+}
+
+.models-table-row {
+  cursor: pointer;
+}
+
+.models-table .models-table-row.MuiTableRow-hover:hover {
+  background: var(--color-surface-muted);
+}
+
+.models-table-row:focus-visible {
+  outline: 2px solid var(--color-black);
+  outline-offset: -2px;
+}
+
+.models-table-name-cell.MuiTableCell-root {
+  min-width: 9rem;
+}
+
+/* Ollama tags have no spaces (e.g. "llama3.1:8b-instruct-q4_K_M"), so allow breaks anywhere. */
+.models-table-name.MuiTypography-root,
+.models-table-wrap.MuiTypography-root {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* Versions are short (often a 12-char digest); cap the width and show the rest on hover. */
+.models-table-version.MuiTypography-root {
+  max-width: 14ch;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.models-table-muted.MuiTypography-root {
+  color: var(--color-muted);
+}
+
+.models-nowrap {
+  white-space: nowrap;
+}
+
+.models-table-numeric.MuiTypography-root {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Details drawer ---------- */
+
 .model-details-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
   box-sizing: border-box;
   min-height: 100%;
   overflow-wrap: anywhere;
   overflow-y: auto;
-  padding: clamp(24px, 3vw, 44px);
+  padding: var(--space-5) var(--space-5) var(--space-7);
+}
+
+.model-details-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+.model-details-eyebrow.page-eyebrow {
+  margin: 0;
+}
+
+.model-details-topbar .MuiButton-root {
+  margin-right: calc(-1 * var(--space-3));
+}
+
+.model-details-heading {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.model-details-name.MuiTypography-root {
+  margin: 0;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+
+.model-details-version.MuiTypography-root {
+  color: var(--color-subtle);
+  font-weight: 500;
+}
+
+.model-details-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.model-details-actions {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+}
+
+.model-details-run-note.MuiTypography-root {
+  margin: 0;
+  color: var(--color-muted);
 }
 
 .model-details-section {
-  padding: 20px;
-  border: 1px solid rgb(25 55 95 / 8%);
-  border-radius: 16px;
-  background: #fff;
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
 }
 
-@media (max-width: 760px) {
+.model-details-label {
+  margin: 0 0 var(--space-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.model-details-description.MuiTypography-root {
+  line-height: 1.7;
+  color: var(--color-text);
+}
+
+.model-details-list {
+  margin: 0;
+}
+
+.model-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.9375rem;
+}
+
+.model-detail-row:first-child {
+  padding-top: 0;
+}
+
+.model-detail-row:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.model-detail-row dt {
+  color: var(--color-muted);
+}
+
+.model-detail-row dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (min-width: 900px) {
+  .model-details-drawer {
+    padding: var(--space-6) var(--space-6) var(--space-7);
+  }
+}
+
+@media (max-width: 860px) {
   .models-catalog-layout {
     grid-template-columns: 1fr;
+    gap: var(--space-5);
   }
 
   .models-filter-panel {
     position: static;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .models-filter-header {
+    grid-column: 1 / -1;
   }
 }
 
-@media (min-width: 900px) {
-  .model-details-drawer {
-    padding: clamp(28px, 3vw, 48px);
+@media (max-width: 600px) {
+  .model-details-actions {
+    justify-items: stretch;
+  }
+}
+
+@media (max-width: 560px) {
+  .models-filter-panel {
+    grid-template-columns: 1fr;
+    padding: var(--space-4);
+  }
+
+  .models-search-field {
+    margin-bottom: var(--space-5) !important;
   }
 }

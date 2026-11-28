@@ -1,0 +1,158 @@
+.app-header {
+  top: 0;
+  background: var(--color-surface) !important;
+  color: var(--color-text) !important;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.toolbar {
+  min-height: var(--header-height) !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+}
+
+.app-header-start,
+.app-header-end {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.app-header-start {
+  gap: var(--space-7);
+  align-self: stretch;
+}
+
+.app-header-end {
+  gap: var(--space-2);
+  flex-shrink: 0;
+}
+
+.app-header-wordmark {
+  display: inline-flex;
+  align-items: center;
+  font-size: 1.375rem !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.045em !important;
+  line-height: 1 !important;
+  color: var(--color-black);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.app-header-wordmark:focus-visible,
+.app-header-link:focus-visible {
+  outline: 2px solid var(--color-black);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.app-header-nav {
+  display: flex;
+  align-items: stretch;
+  align-self: stretch;
+  gap: var(--space-5);
+}
+
+.app-header-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  color: var(--color-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: color 120ms ease;
+}
+
+.app-header-link:hover {
+  color: var(--color-black);
+}
+
+.app-header-link.active {
+  color: var(--color-black);
+}
+
+.app-header-link.active::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: var(--color-black);
+}
+
+.app-header-avatar-button {
+  padding: 2px !important;
+}
+
+.app-header-avatar {
+  width: 34px !important;
+  height: 34px !important;
+  font-size: 0.875rem !important;
+  font-weight: 600 !important;
+  background: var(--color-black) !important;
+  color: var(--color-white) !important;
+}
+
+.app-header-menu-button {
+  display: none !important;
+}
+
+/* Identity block at the top of the profile menu (not clickable). */
+.app-header-menu-identity {
+  list-style: none;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3) var(--space-2);
+  min-width: 0;
+}
+
+.app-header-menu-status {
+  display: block;
+  margin-top: var(--space-1) !important;
+  color: var(--color-warning) !important;
+}
+
+/* Slim notice under the header, only when the service is disconnected. */
+.app-header-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 6px var(--content-gutter);
+  border-top: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.app-header-status-dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-warning);
+}
+
+@media (max-width: 719.98px) {
+  .app-header-nav {
+    display: none;
+  }
+
+  .app-header-menu-button {
+    display: inline-flex !important;
+  }
+}
+
+@media (max-width: 479.98px) {
+  .app-header-login {
+    display: none !important;
+  }
+}

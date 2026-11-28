@@ -1,18 +1,8 @@
 import { useState } from 'react'
 import { Link as RouterLink, Navigate, useNavigate } from 'react-router-dom'
-import {
-  Alert,
-  Box,
-  Button,
-  Card,
-  CardContent,
-  CircularProgress,
-  Container,
-  Stack,
-  TextField,
-  Typography,
-} from '@mui/material'
+import { Alert, Box, Button, CircularProgress, TextField, Typography } from '@mui/material'
 import { request } from './api.js'
+import AppHeader from './AppHeader.jsx'
 import { useAuth } from './useAuth.js'
 import './AuthPages.css'
 
@@ -73,14 +63,19 @@ function RegisterPage() {
   }
 
   return (
-    <Container maxWidth="sm" className="auth-container">
-      <Card className="status-card">
-        <CardContent>
-          <Stack spacing={3} component="form" onSubmit={submitRegistration}>
-            <Box>
-              <Typography variant="overline" color="primary" fontWeight={800}>AIStress</Typography>
-              <Typography variant="h4" component="h1" fontWeight={800}>Create an account</Typography>
-            </Box>
+    <>
+      <AppHeader />
+      <Box component="main" className="page-container auth-main">
+        <Box className="auth-panel">
+          <Box className="auth-header">
+            <Typography variant="h3" component="h1" className="auth-title">
+              Create an account
+            </Typography>
+            <Typography className="auth-subtitle">
+              Start evaluating AI models with AIStress.
+            </Typography>
+          </Box>
+          <Box component="form" onSubmit={submitRegistration} className="auth-form">
             {error && <Alert severity="error">{error}</Alert>}
             <TextField
               label="Name"
@@ -121,17 +116,28 @@ function RegisterPage() {
               fullWidth
               inputProps={{ minLength: 8, maxLength: 128 }}
             />
-            <Button type="submit" variant="contained" disabled={busy || loading}>
-              {busy ? <CircularProgress size={22} color="inherit" /> : 'Create account'}
+            <Button
+              type="submit"
+              variant="contained"
+              size="large"
+              fullWidth
+              disabled={busy || loading}
+              className="auth-submit"
+            >
+              {busy ? (
+                <CircularProgress size={22} color="inherit" aria-label="Creating account" />
+              ) : (
+                'Create account'
+              )}
             </Button>
-            <Typography variant="body2" textAlign="center">
-              Already have an account?{' '}
-              <RouterLink to="/login">Log in</RouterLink>
-            </Typography>
-          </Stack>
-        </CardContent>
-      </Card>
-    </Container>
+          </Box>
+          <Typography variant="body2" className="auth-footer">
+            Already have an account?
+            <RouterLink to="/login">Log in</RouterLink>
+          </Typography>
+        </Box>
+      </Box>
+    </>
   )
 }
 

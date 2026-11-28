@@ -59,6 +59,8 @@ from app.schemas import (
     AccountUpdate,
     CurrentPasswordRequest,
     ExternalModelCreate,
+    ExternalModelStatusCollectionOut,
+    ExternalModelStatusOut,
     LoginRequest,
     ModelCatalogOut,
     ModelUpdate,
@@ -276,6 +278,43 @@ def model_catalog_item(model: models.AIModel) -> ModelCatalogOut:
     return ModelCatalogOut.model_validate(model)
 
 
+# Categories ordered alphabetically by their English display label
+# (Audio, Conversational, Image, Open source, Reasoning, Video).
+MODEL_CATEGORY_SORT_ORDER = (
+    models.ModelCategory.AUDIO,
+    models.ModelCategory.CONVERSACIONAL,
+    models.ModelCategory.IMAGE,
+    models.ModelCategory.OPEN_SOURCE,
+    models.ModelCategory.ESPECIALIZADO_EN_RAZONAMIENTO,
+    models.ModelCategory.VIDEO,
+)
+
+
+def model_catalog_ordering(sort: str) -> tuple:
+    """Ordering for the public catalog; every option falls back to name."""
+    if sort == "provider":
+        return (models.AIModel.provider, models.AIModel.name)
+    if sort == "runtime":
+        # Local (Ollama) models first, then external ones.
+        return (
+            case((models.AIModel.runtime == "OLLAMA", 0), else_=1),
+            models.AIModel.name,
+        )
+    if sort == "category":
+        return (
+            case(
+                {
+                    category: position
+                    for position, category in enumerate(MODEL_CATEGORY_SORT_ORDER)
+                },
+                value=models.AIModel.category,
+                else_=len(MODEL_CATEGORY_SORT_ORDER),
+            ),
+            models.AIModel.name,
+        )
+    return (models.AIModel.name,)
+
+
 def model_visibility_filter(user: models.User | None):
     visible_conditions = [models.AIModel.runtime != "OLLAMA"]
     if user is not None and user.role != models.UserRole.ADMIN:
@@ -304,7 +343,7 @@ def list_active_models(
     parameter_size: str | None = Query(default=None, max_length=80),
     model_format: str | None = Query(default=None, max_length=80),
     capability: str | None = Query(default=None, max_length=80),
-    sort: str = Query(default="name", pattern="^(name|provider)$"),
+    sort: str = Query(default="name", pattern="^(name|provider|runtime|category)$"),
     db: Session = Depends(get_db),
 ) -> list[ModelCatalogOut]:
     user = get_optional_current_user(request, db)
@@ -331,11 +370,7 @@ def list_active_models(
         statement = statement.where(models.AIModel.parameter_size == parameter_size)
     if model_format:
         statement = statement.where(models.AIModel.model_format == model_format)
-    ordering = (
-        (models.AIModel.provider, models.AIModel.name)
-        if sort == "provider"
-        else (models.AIModel.name,)
-    )
+    ordering = model_catalog_ordering(sort)
     items = list(db.scalars(statement.order_by(*ordering, models.AIModel.model_id)).all())
     if capability:
         requested = capability.casefold()
@@ -345,6 +380,59 @@ def list_active_models(
             if any(value.casefold() == requested for value in (item.capabilities or []))
         ]
     return [model_catalog_item(item) for item in items]
+
+
+@app.get(
+    "/api/models/status/external",
+    response_model=ExternalModelStatusCollectionOut,
+    tags=["models"],
+)
+def read_external_model_status(
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ExternalModelStatusCollectionOut:
+    external_models = list(
+        db.scalars(
+            select(models.AIModel)
+            .where(
+                models.AIModel.is_active.is_(True),
+                models.AIModel.runtime != "OLLAMA",
+            )
+            .order_by(models.AIModel.model_id)
+        ).all()
+    )
+    owner_conditions = []
+    if user.role != models.UserRole.ADMIN:
+        # Personal configurations and, for organization members, the
+        # configurations shared by an active organization.
+        owner_conditions.append(models.Configuration.user_id == user.user_id)
+        if user.org_id is not None:
+            organization = db.get(models.Organization, user.org_id)
+            if organization is not None and organization.is_active:
+                owner_conditions.append(
+                    models.Configuration.organization_id == user.org_id
+                )
+    configured_model_ids: set[int] = set()
+    if owner_conditions and external_models:
+        configured_model_ids = set(
+            db.scalars(
+                select(models.Configuration.model_id).where(
+                    or_(*owner_conditions),
+                    models.Configuration.model_id.in_(
+                        [item.model_id for item in external_models]
+                    ),
+                )
+            ).all()
+        )
+    return ExternalModelStatusCollectionOut(
+        models=[
+            ExternalModelStatusOut(
+                model_id=item.model_id,
+                configured=item.model_id in configured_model_ids,
+            )
+            for item in external_models
+        ]
+    )
 
 
 @app.get(
@@ -904,6 +992,9 @@ def update_profile_ollama_model(
         raise HTTPException(status_code=404, detail="Ollama model was not found.")
 
     changes = payload.model_dump(exclude_unset=True)
+    # Country/year metadata only applies to admin-managed external models.
+    changes.pop("country", None)
+    changes.pop("year", None)
     if "category" in changes:
         raise HTTPException(
             status_code=409, detail="Ollama model categories are derived from capabilities."
@@ -980,6 +1071,9 @@ def create_external_model(
         runtime=payload.runtime.upper(),
         description=payload.description,
         capabilities=[item.strip().lower() for item in payload.capabilities if item.strip()],
+        parameter_size=payload.parameter_size,
+        country=payload.country,
+        year=payload.year,
         category=category,
         is_active=True,
     )

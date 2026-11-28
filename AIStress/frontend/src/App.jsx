@@ -3,12 +3,15 @@ import { Alert, Box, Button, CircularProgress, Container } from '@mui/material'
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './AuthContext.jsx'
 import { useAuth } from './useAuth.js'
+import './App.css'
 
 const AdminPanel = lazy(() => import('./AdminPanel.jsx'))
+const EvaluationsPage = lazy(() => import('./EvaluationsPage.jsx'))
 const LoginPage = lazy(() => import('./LoginPage.jsx'))
 const ModelsPage = lazy(() => import('./ModelsPage.jsx'))
 const ProfilePage = lazy(() => import('./ProfilePage.jsx'))
 const RegisterPage = lazy(() => import('./RegisterPage.jsx'))
+const ResultsPage = lazy(() => import('./ResultsPage.jsx'))
 const WelcomePage = lazy(() => import('./WelcomePage.jsx'))
 
 function RequireUser({ adminOnly = false }) {
@@ -43,6 +46,8 @@ function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sign-in" element={<RegisterPage />} />
         <Route path="/models" element={<ModelsPage />} />
+        <Route path="/evaluations" element={<EvaluationsPage />} />
+        <Route path="/results" element={<ResultsPage />} />
         <Route element={<RequireUser />}>
           <Route path="/profile" element={<ProfilePage />} />
         </Route>

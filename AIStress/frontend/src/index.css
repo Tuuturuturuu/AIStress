@@ -1,15 +1,72 @@
+/*
+ * AIStress design tokens. Mirror of src/theme.js — use these in page CSS
+ * instead of hard-coded colors so every page stays consistent.
+ */
 :root {
-  font-family: 'Segoe UI', system-ui, sans-serif;
+  --font-sans: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+    sans-serif;
+
+  --color-black: #000;
+  --color-white: #fff;
+  --color-text: #000;
+  --color-muted: #5e5e5e;
+  --color-subtle: #8a8a8a;
+  --color-border: #e5e5e5;
+  --color-border-strong: #cbcbcb;
+  --color-surface: #fff;
+  --color-surface-muted: #f6f6f6;
+  --color-surface-hover: #eee;
+  --color-accent: #276ef1;
+  --color-success: #05944f;
+  --color-warning: #b26b00;
+  --color-danger: #d6201b;
+
+  --radius: 8px;
+  --radius-sm: 6px;
+  --radius-lg: 12px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  --content-max-width: 1200px;
+  --content-gutter: 16px;
+  --header-height: 64px;
+
+  --shadow-floating: 0 8px 24px rgb(0 0 0 / 8%), 0 1px 2px rgb(0 0 0 / 4%);
+
+  font-family: var(--font-sans);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   font-weight: 400;
-  color: #172033;
-  background: #f5f7fb;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-surface);
 }
 
-* {
+@media (min-width: 600px) {
+  :root {
+    --content-gutter: 24px;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --content-gutter: 40px;
+  }
+}
+
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -17,69 +74,42 @@ body {
   margin: 0;
   min-width: 320px;
   min-height: 100vh;
-}
-
-button,
-input {
-  font: inherit;
+  background: var(--color-surface);
+  color: var(--color-text);
+  overflow-x: hidden;
 }
 
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
+  width: 100%;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
+a {
+  color: inherit;
 }
 
 p {
   margin: 0;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.875em;
+  padding: 2px 6px;
   border-radius: 4px;
-  color: var(--text-h);
+  background: var(--color-surface-muted);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+::selection {
+  background: var(--color-black);
+  color: var(--color-white);
 }

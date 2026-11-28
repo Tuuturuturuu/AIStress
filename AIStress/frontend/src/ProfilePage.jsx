@@ -4,12 +4,8 @@ import {
   Avatar,
   Box,
   Button,
-  Card,
-  CardContent,
   Chip,
   CircularProgress,
-  Container,
-  Divider,
   Dialog,
   DialogActions,
   DialogContent,
@@ -26,7 +22,9 @@ import {
   TableRow,
   TextField,
   Typography,
+  useMediaQuery,
 } from '@mui/material'
+import { useTheme } from '@mui/material/styles'
 import AppHeader from './AppHeader.jsx'
 import { apiUrl, request } from './api.js'
 import { useAuth } from './useAuth.js'
@@ -36,9 +34,9 @@ import './ProfilePage.css'
 const profileTabs = [
   'Account',
   'Organization',
-  'API Configurations',
+  'API configurations',
   'Accessibility',
-  'Privacy Data',
+  'Privacy data',
 ]
 
 function ProfilePage() {
@@ -313,16 +311,24 @@ function ProfilePage() {
     }
   }
 
+  const theme = useTheme()
+  const compactNav = useMediaQuery(theme.breakpoints.down('md'))
+
   return (
     <>
       <AppHeader />
-      <Container maxWidth="lg" component="main" className="profile-container">
-        <Typography variant="h3" component="h1" fontWeight={800} sx={{ mb: 3 }}>
-          My Profile
-        </Typography>
+      <Box component="main" className="page-container main-content profile-page">
+        <header className="page-header">
+          <div>
+            <h1 className="page-title">Profile</h1>
+            <p className="page-subtitle">
+              Manage your account details, organization membership, and model access.
+            </p>
+          </div>
+        </header>
         <Box className="profile-layout">
           <Tabs
-            orientation="vertical"
+            orientation={compactNav ? 'horizontal' : 'vertical'}
             variant="scrollable"
             scrollButtons="auto"
             value={activeTab}
@@ -331,108 +337,134 @@ function ProfilePage() {
               if (value === 1) loadOrganization()
             }}
             aria-label="Profile sections"
-            className="profile-tabs"
+            className={compactNav ? 'profile-nav' : 'profile-nav profile-nav--vertical'}
           >
             {profileTabs.map((tab) => <Tab key={tab} label={tab} />)}
           </Tabs>
           <Box className="profile-panel" role="tabpanel">
             {activeTab === 0 && (
-              <Card className="status-card">
-                <CardContent>
-                  <Stack spacing={3} component="form" onSubmit={saveAccount}>
-                    <Stack direction="row" spacing={2} alignItems="center">
-                      <Avatar sx={{ width: 64, height: 64 }}>{user?.name?.[0]}</Avatar>
-                      <Box>
-                        <Typography variant="h5" component="h2" fontWeight={800}>
-                          Account details
-                        </Typography>
-                        <Chip size="small" label={user?.role} sx={{ mt: 1 }} />
+              <Stack spacing={3}>
+                <PanelHeader
+                  title="Account"
+                  description="Your personal details and sign-in credentials."
+                />
+                <Box className="profile-identity">
+                  <Avatar className="profile-avatar">{user?.name?.[0]}</Avatar>
+                  <Box className="profile-identity-text">
+                    <Typography fontWeight={700} noWrap>{user?.name}</Typography>
+                    <Typography variant="body2" color="text.secondary" noWrap>
+                      {user?.email}
+                    </Typography>
+                  </Box>
+                  <Chip size="small" variant="outlined" label={user?.role} />
+                </Box>
+                {accountMessage && (
+                  <Alert severity={accountMessage.severity}>{accountMessage.text}</Alert>
+                )}
+                <Panel component="form" onSubmit={saveAccount}>
+                  <PanelBlock
+                    title="Personal details"
+                    description="The name and email address associated with your account."
+                  >
+                    <Box className="form-grid">
+                      <TextField
+                        label="Name"
+                        value={name}
+                        onChange={(event) => setName(event.target.value)}
+                        required
+                        fullWidth
+                        inputProps={{ maxLength: 120 }}
+                      />
+                      <TextField
+                        label="Email"
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        required
+                        fullWidth
+                      />
+                    </Box>
+                  </PanelBlock>
+                  <PanelBlock
+                    title="Change password"
+                    description="Leave these fields empty to keep your current password."
+                  >
+                    <Stack spacing={3}>
+                      <TextField
+                        label="Current password"
+                        type="password"
+                        value={currentPassword}
+                        onChange={(event) => setCurrentPassword(event.target.value)}
+                        autoComplete="current-password"
+                        required={Boolean(newPassword)}
+                        fullWidth
+                      />
+                      <Box className="form-grid profile-form-grid-top">
+                        <TextField
+                          label="New password"
+                          type="password"
+                          value={newPassword}
+                          onChange={(event) => setNewPassword(event.target.value)}
+                          autoComplete="new-password"
+                          inputProps={{ minLength: 8, maxLength: 128 }}
+                          helperText="Use between 8 and 128 characters."
+                          fullWidth
+                        />
+                        <TextField
+                          label="Confirm new password"
+                          type="password"
+                          value={passwordConfirmation}
+                          onChange={(event) => setPasswordConfirmation(event.target.value)}
+                          autoComplete="new-password"
+                          required={Boolean(newPassword)}
+                          inputProps={{ minLength: 8, maxLength: 128 }}
+                          fullWidth
+                        />
                       </Box>
                     </Stack>
-                    {accountMessage && (
-                      <Alert severity={accountMessage.severity}>{accountMessage.text}</Alert>
-                    )}
-                    <TextField
-                      label="Name"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      required
-                      fullWidth
-                      inputProps={{ maxLength: 120 }}
-                    />
-                    <TextField
-                      label="Email"
-                      type="email"
-                      value={email}
-                      onChange={(event) => setEmail(event.target.value)}
-                      required
-                      fullWidth
-                    />
-                    <Divider />
-                    <Typography variant="h6">Change password</Typography>
-                    <TextField
-                      label="Current password"
-                      type="password"
-                      value={currentPassword}
-                      onChange={(event) => setCurrentPassword(event.target.value)}
-                      autoComplete="current-password"
-                      required={Boolean(newPassword)}
-                      fullWidth
-                    />
-                    <TextField
-                      label="New password"
-                      type="password"
-                      value={newPassword}
-                      onChange={(event) => setNewPassword(event.target.value)}
-                      autoComplete="new-password"
-                      inputProps={{ minLength: 8, maxLength: 128 }}
-                      helperText="Use between 8 and 128 characters."
-                      fullWidth
-                    />
-                    <TextField
-                      label="Confirm new password"
-                      type="password"
-                      value={passwordConfirmation}
-                      onChange={(event) => setPasswordConfirmation(event.target.value)}
-                      autoComplete="new-password"
-                      required={Boolean(newPassword)}
-                      inputProps={{ minLength: 8, maxLength: 128 }}
-                      fullWidth
-                    />
+                  </PanelBlock>
+                  <PanelFooter>
                     <Button type="submit" variant="contained" disabled={accountBusy}>
                       {accountBusy ? <CircularProgress size={22} /> : 'Save changes'}
                     </Button>
-                    <Divider />
-                    <Typography variant="h6" color="error">Deactivate account</Typography>
-                    <Typography color="text.secondary">
-                      Your account will be deactivated and you will be signed out. This action
-                      preserves your account history.
-                    </Typography>
-                    <Button
-                      type="button"
-                      color="error"
-                      variant="outlined"
-                      onClick={() => {
-                        setDeactivationPassword('')
-                        setDeactivationError('')
-                        setDeactivationOpen(true)
-                      }}
-                    >
-                      Deactivate my account
-                    </Button>
-                  </Stack>
-                </CardContent>
-              </Card>
+                  </PanelFooter>
+                </Panel>
+                <Panel>
+                  <PanelBlock
+                    title="Deactivate account"
+                    description="Your account will be deactivated and you will be signed out. This action preserves your account history."
+                    action={(
+                      <Button
+                        type="button"
+                        color="error"
+                        variant="outlined"
+                        onClick={() => {
+                          setDeactivationPassword('')
+                          setDeactivationError('')
+                          setDeactivationOpen(true)
+                        }}
+                      >
+                        Deactivate my account
+                      </Button>
+                    )}
+                  />
+                </Panel>
+              </Stack>
             )}
 
             {activeTab === 1 && (
               <Stack spacing={3}>
-                <Typography variant="h5" component="h2" fontWeight={800}>
-                  Organization
-                </Typography>
+                <PanelHeader
+                  title="Organization"
+                  description="Work with your team by joining an existing organization or creating your own."
+                />
                 {organizationError && <Alert severity="error">{organizationError}</Alert>}
                 {organizationMessage && <Alert severity="success">{organizationMessage}</Alert>}
-                {organizationLoading && <CircularProgress aria-label="Loading organization" />}
+                {organizationLoading && (
+                  <Box className="profile-loading">
+                    <CircularProgress size={28} aria-label="Loading organization" />
+                  </Box>
+                )}
                 {!organizationLoading && organization && (
                   <OrganizationDetails
                     organization={organization}
@@ -479,11 +511,11 @@ function ProfilePage() {
             )}
 
             {activeTab === 2 && <APIConfigurationsPanel user={user} />}
-            {activeTab === 3 && <Box className="profile-empty-panel" />}
-            {activeTab === 4 && <Box className="profile-empty-panel" />}
+            {activeTab === 3 && <EmptyPanel title="Accessibility" />}
+            {activeTab === 4 && <EmptyPanel title="Privacy data" />}
           </Box>
         </Box>
-      </Container>
+      </Box>
       <Dialog
         open={deactivationOpen}
         onClose={() => {
@@ -494,7 +526,7 @@ function ProfilePage() {
         <DialogTitle id="deactivate-account-title">Deactivate your account?</DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography>
+            <Typography color="text.secondary">
               Your organization membership will be removed. If you are its only active manager,
               first promote another manager or deactivate the organization.
             </Typography>
@@ -511,7 +543,7 @@ function ProfilePage() {
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDeactivationOpen(false)} disabled={accountBusy}>
+          <Button color="inherit" onClick={() => setDeactivationOpen(false)} disabled={accountBusy}>
             Cancel
           </Button>
           <Button
@@ -550,11 +582,12 @@ function OrganizationOptions({
   const [activeOptionTab, setActiveOptionTab] = useState(0)
 
   return (
-    <Box className="organization-options-layout">
+    <Stack spacing={3}>
       <Tabs
-        orientation="vertical"
         value={activeOptionTab}
         onChange={(_, value) => setActiveOptionTab(value)}
+        variant="scrollable"
+        scrollButtons="auto"
         aria-label="Organization options"
         className="organization-option-tabs"
       >
@@ -564,116 +597,154 @@ function OrganizationOptions({
       <Box className="organization-option-content" role="tabpanel">
         {activeOptionTab === 0 && (
           <Stack spacing={3}>
-            <Card className="status-card">
-              <CardContent>
-                <Stack spacing={2} component="form" onSubmit={onSearch}>
-                  <Typography variant="h6" fontWeight={700}>Request access</Typography>
-                  <Typography color="text.secondary">
-                    Search for an organization. One of its managers must approve your request.
-                  </Typography>
+            <Panel component="form" onSubmit={onSearch}>
+              <PanelBlock
+                title="Request access"
+                description="Search for an organization. One of its managers must approve your request."
+              >
+                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
                   <TextField
                     label="Organization name"
                     value={searchText}
                     onChange={(event) => onSearchTextChange(event.target.value)}
                     inputProps={{ minLength: 2, maxLength: 160 }}
                     required
+                    fullWidth
                   />
-                  <Button type="submit" variant="outlined" disabled={busy}>
+                  <Button
+                    type="submit"
+                    variant="outlined"
+                    disabled={busy}
+                    sx={{ flexShrink: 0 }}
+                  >
                     Search organizations
                   </Button>
-                  {results.map((organization) => (
-                    <Card key={organization.org_id} variant="outlined">
-                      <CardContent>
-                        <Stack direction="row" spacing={2} alignItems="center">
-                          {organization.logo_url && (
-                            <Avatar
-                              src={apiUrl(organization.logo_url)}
-                              alt={`${organization.name} logo`}
-                            />
-                          )}
-                          <Box sx={{ flex: 1 }}>
-                            <Typography fontWeight={700}>{organization.name}</Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              {organization.description} · {organization.address}
-                            </Typography>
+                </Stack>
+              </PanelBlock>
+              {(results.length > 0 || searchPerformed) && (
+                <PanelBlock>
+                  {results.length > 0 && (
+                    <Box className="profile-list">
+                      {results.map((organization) => {
+                        const pending = requests.some(
+                          (joinRequest) => joinRequest.organization_id === organization.org_id
+                            && joinRequest.status === 'PENDING',
+                        )
+                        return (
+                          <Box key={organization.org_id} className="profile-row">
+                            <Box className="profile-row-main">
+                              {organization.logo_url && (
+                                <Avatar
+                                  src={apiUrl(organization.logo_url)}
+                                  alt={`${organization.name} logo`}
+                                />
+                              )}
+                              <Box className="profile-row-text">
+                                <Typography fontWeight={600}>{organization.name}</Typography>
+                                <Typography variant="body2" color="text.secondary">
+                                  {organization.description} · {organization.address}
+                                </Typography>
+                              </Box>
+                            </Box>
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              onClick={() => onRequest(organization.org_id)}
+                              disabled={busy || pending}
+                            >
+                              {pending ? 'Pending' : 'Request to join'}
+                            </Button>
                           </Box>
-                          <Button
-                            onClick={() => onRequest(organization.org_id)}
-                            disabled={
-                              busy
-                              || requests.some(
-                                (joinRequest) => joinRequest.organization_id === organization.org_id
-                                  && joinRequest.status === 'PENDING',
-                              )
-                            }
-                          >
-                            {requests.some(
-                              (joinRequest) => joinRequest.organization_id === organization.org_id
-                                && joinRequest.status === 'PENDING',
-                            ) ? 'Pending' : 'Request to join'}
-                          </Button>
-                        </Stack>
-                      </CardContent>
-                    </Card>
-                  ))}
+                        )
+                      })}
+                    </Box>
+                  )}
                   {searchPerformed && results.length === 0 && (
                     <Typography color="text.secondary">
                       No matching organizations were found in the app.
                     </Typography>
                   )}
-                </Stack>
-              </CardContent>
-            </Card>
+                </PanelBlock>
+              )}
+            </Panel>
             {requests.length > 0 && (
-              <Card className="status-card">
-                <CardContent>
-                  <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-                    My requests
-                  </Typography>
-                  {requests.map((joinRequest) => (
-                    <Box key={joinRequest.request_id} className="record-row">
-                      <Typography fontWeight={600}>{joinRequest.organization_name}</Typography>
-                      <Chip
-                        size="small"
-                        label={requestStatusLabel(joinRequest.status)}
-                        color={joinRequest.status === 'APPROVED' ? 'success' : 'default'}
-                      />
-                    </Box>
-                  ))}
-                </CardContent>
-              </Card>
+              <Panel>
+                <PanelBlock title="My requests">
+                  <Box className="profile-list">
+                    {requests.map((joinRequest) => (
+                      <Box key={joinRequest.request_id} className="profile-row">
+                        <Typography fontWeight={600} className="profile-row-text">
+                          {joinRequest.organization_name}
+                        </Typography>
+                        <Chip
+                          size="small"
+                          label={requestStatusLabel(joinRequest.status)}
+                          color={joinRequest.status === 'APPROVED' ? 'success' : 'default'}
+                        />
+                      </Box>
+                    ))}
+                  </Box>
+                </PanelBlock>
+              </Panel>
             )}
           </Stack>
         )}
         {activeOptionTab === 1 && (
-          <Card className="status-card">
-            <CardContent>
-              <Stack spacing={2} component="form" onSubmit={onCreate}>
-                <Typography variant="h6" fontWeight={700}>Create an organization</Typography>
-                <TextField label="Name" value={name} onChange={(event) => onNameChange(event.target.value)} required inputProps={{ maxLength: 160 }} />
-                <TextField label="Description" value={description} onChange={(event) => onDescriptionChange(event.target.value)} required multiline minRows={3} />
-                <TextField label="Address" value={address} onChange={(event) => onAddressChange(event.target.value)} required />
-                <Button variant="outlined" component="label">
-                  {logo ? `Logo: ${logo.name}` : 'Choose logo (optional)'}
-                  <input
-                    hidden
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp"
-                    onChange={onLogoChange}
-                  />
-                </Button>
-                <Typography variant="caption" color="text.secondary">
-                  PNG, JPEG, or WebP; up to 5 MiB.
-                </Typography>
-                <Button type="submit" variant="contained" disabled={busy}>
-                  Create organization
-                </Button>
+          <Panel component="form" onSubmit={onCreate}>
+            <PanelBlock
+              title="Create an organization"
+              description="You will become the first manager of the new organization."
+            >
+              <Stack spacing={3}>
+                <TextField
+                  label="Name"
+                  value={name}
+                  onChange={(event) => onNameChange(event.target.value)}
+                  required
+                  fullWidth
+                  inputProps={{ maxLength: 160 }}
+                />
+                <TextField
+                  label="Description"
+                  value={description}
+                  onChange={(event) => onDescriptionChange(event.target.value)}
+                  required
+                  fullWidth
+                  multiline
+                  minRows={3}
+                />
+                <TextField
+                  label="Address"
+                  value={address}
+                  onChange={(event) => onAddressChange(event.target.value)}
+                  required
+                  fullWidth
+                />
+                <Box className="profile-file-field">
+                  <Button variant="outlined" color="inherit" component="label">
+                    {logo ? `Logo: ${logo.name}` : 'Choose logo (optional)'}
+                    <input
+                      hidden
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      onChange={onLogoChange}
+                    />
+                  </Button>
+                  <Typography variant="caption" color="text.secondary">
+                    PNG, JPEG, or WebP; up to 5 MiB.
+                  </Typography>
+                </Box>
               </Stack>
-            </CardContent>
-          </Card>
+            </PanelBlock>
+            <PanelFooter>
+              <Button type="submit" variant="contained" disabled={busy}>
+                Create organization
+              </Button>
+            </PanelFooter>
+          </Panel>
         )}
       </Box>
-    </Box>
+    </Stack>
   )
 }
 
@@ -721,38 +792,43 @@ function OrganizationDetails({
 
   return (
     <Stack spacing={3}>
-      <Card className="status-card">
-        <CardContent>
-          <Stack spacing={2}>
-            <Stack direction="row" spacing={2} alignItems="center">
-              {organization.logo_url && (
-                <Avatar
-                  src={apiUrl(organization.logo_url)}
-                  alt={`${organization.name} logo`}
-                  sx={{ width: 72, height: 72 }}
-                />
-              )}
-              <Box>
-                <Typography variant="h5" fontWeight={800}>{organization.name}</Typography>
-                <Typography color="text.secondary">{organization.address}</Typography>
-              </Box>
-            </Stack>
-            <Typography>{organization.description}</Typography>
-            <Divider />
-            <Typography variant="h6" fontWeight={700}>
-              Members ({organization.members.length})
-            </Typography>
+      <Panel>
+        <PanelBlock>
+          <Box className="profile-identity">
+            {organization.logo_url && (
+              <Avatar
+                src={apiUrl(organization.logo_url)}
+                alt={`${organization.name} logo`}
+                className="profile-avatar"
+              />
+            )}
+            <Box className="profile-identity-text">
+              <Typography variant="h5" component="h3">{organization.name}</Typography>
+              <Typography color="text.secondary">{organization.address}</Typography>
+            </Box>
+          </Box>
+          {organization.description && (
+            <Typography className="profile-description">{organization.description}</Typography>
+          )}
+        </PanelBlock>
+        <PanelBlock title={`Members (${organization.members.length})`}>
+          <Box className="profile-list">
             {organization.members.map((member) => (
-              <Box key={member.user_id} className="profile-member-row">
-                <Box>
+              <Box key={member.user_id} className="profile-row">
+                <Box className="profile-row-text">
                   <Typography fontWeight={600}>{member.name}</Typography>
                   <Typography variant="body2" color="text.secondary">{member.email}</Typography>
                 </Box>
-                <Stack direction="row" spacing={1} alignItems="center">
-                  <Chip label={member.role === 'MANAGER' ? 'Manager' : 'User'} size="small" />
+                <Box className="profile-row-actions">
+                  <Chip
+                    label={member.role === 'MANAGER' ? 'Manager' : 'User'}
+                    size="small"
+                    variant="outlined"
+                  />
                   {isManager && member.role === 'USER' && (
                     <Button
                       size="small"
+                      variant="outlined"
                       disabled={busy}
                       onClick={() => requestSensitiveAction({
                         type: 'promote',
@@ -766,7 +842,8 @@ function OrganizationDetails({
                   {isManager && member.role === 'MANAGER' && member.user_id !== userId && (
                     <Button
                       size="small"
-                      color="warning"
+                      variant="outlined"
+                      color="inherit"
                       disabled={busy}
                       onClick={() => requestSensitiveAction({
                         type: 'demote',
@@ -780,6 +857,7 @@ function OrganizationDetails({
                   {isManager && member.role === 'USER' && (
                     <Button
                       size="small"
+                      variant="outlined"
                       color="error"
                       disabled={busy}
                       onClick={() => requestSensitiveAction({
@@ -791,62 +869,63 @@ function OrganizationDetails({
                       Remove from organization
                     </Button>
                   )}
-                </Stack>
+                </Box>
               </Box>
             ))}
-          </Stack>
-        </CardContent>
-      </Card>
+          </Box>
+        </PanelBlock>
+      </Panel>
 
       {isManager && (
         <>
-          <Card className="status-card">
-            <CardContent>
-              <Typography variant="h6" fontWeight={700} sx={{ mb: 2 }}>
-                Pending requests ({organization.pending_requests.length})
-              </Typography>
+          <Panel>
+            <PanelBlock
+              title={`Pending requests (${organization.pending_requests.length})`}
+              description="People who asked to join this organization."
+            >
               {organization.pending_requests.length === 0 && (
                 <Typography color="text.secondary">There are no pending requests.</Typography>
               )}
-              {organization.pending_requests.map((joinRequest) => (
-                <Box key={joinRequest.request_id} className="profile-member-row">
-                  <Box>
-                    <Typography fontWeight={600}>{joinRequest.user.name}</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {joinRequest.user.email}
-                    </Typography>
-                  </Box>
-                  <Stack direction="row" spacing={1}>
-                    <Button
-                      size="small"
-                      disabled={busy}
-                      onClick={() => onDecide(joinRequest.request_id, 'REJECTED')}
-                    >
-                      Reject
-                    </Button>
-                    <Button
-                      size="small"
-                      variant="contained"
-                      disabled={busy}
-                      onClick={() => onDecide(joinRequest.request_id, 'APPROVED')}
-                    >
-                      Approve
-                    </Button>
-                  </Stack>
+              {organization.pending_requests.length > 0 && (
+                <Box className="profile-list">
+                  {organization.pending_requests.map((joinRequest) => (
+                    <Box key={joinRequest.request_id} className="profile-row">
+                      <Box className="profile-row-text">
+                        <Typography fontWeight={600}>{joinRequest.user.name}</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {joinRequest.user.email}
+                        </Typography>
+                      </Box>
+                      <Box className="profile-row-actions">
+                        <Button
+                          size="small"
+                          variant="outlined"
+                          color="inherit"
+                          disabled={busy}
+                          onClick={() => onDecide(joinRequest.request_id, 'REJECTED')}
+                        >
+                          Reject
+                        </Button>
+                        <Button
+                          size="small"
+                          variant="contained"
+                          disabled={busy}
+                          onClick={() => onDecide(joinRequest.request_id, 'APPROVED')}
+                        >
+                          Approve
+                        </Button>
+                      </Box>
+                    </Box>
+                  ))}
                 </Box>
-              ))}
-            </CardContent>
-          </Card>
-          <Card className="status-card">
-            <CardContent>
-              <Stack spacing={2}>
-                <Typography variant="h6" color="error" fontWeight={700}>
-                  Deactivate organization
-                </Typography>
-                <Typography color="text.secondary">
-                  All members will be detached, managers will become users, and pending requests
-                  will be cancelled. Configurations and history will be kept.
-                </Typography>
+              )}
+            </PanelBlock>
+          </Panel>
+          <Panel>
+            <PanelBlock
+              title="Deactivate organization"
+              description="All members will be detached, managers will become users, and pending requests will be cancelled. Configurations and history will be kept."
+              action={(
                 <Button
                   color="error"
                   variant="outlined"
@@ -855,9 +934,9 @@ function OrganizationDetails({
                 >
                   Deactivate organization
                 </Button>
-              </Stack>
-            </CardContent>
-          </Card>
+              )}
+            />
+          </Panel>
         </>
       )}
       <Dialog
@@ -876,7 +955,7 @@ function OrganizationDetails({
         </DialogTitle>
         <DialogContent>
           <Stack spacing={2} sx={{ pt: 1 }}>
-            <Typography>
+            <Typography color="text.secondary">
               {pendingAction?.type === 'deactivate-organization'
                 ? 'Members will be detached, managers will become users, and pending requests will be cancelled. Configurations and history will be preserved.'
                 : 'Confirm this change by entering your current password.'}
@@ -894,7 +973,7 @@ function OrganizationDetails({
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setPendingAction(null)} disabled={busy}>
+          <Button color="inherit" onClick={() => setPendingAction(null)} disabled={busy}>
             Cancel
           </Button>
           <Button
@@ -932,6 +1011,7 @@ function APIConfigurationsPanel({ user }) {
   const [discoveryOpen, setDiscoveryOpen] = useState(false)
   const [ollamaEditModel, setOllamaEditModel] = useState(null)
   const [ollamaEditForm, setOllamaEditForm] = useState({ name: '', description: '' })
+  const [activeConfigurationTab, setActiveConfigurationTab] = useState(0)
 
   const loadConfigurations = useCallback(async () => {
     setError('')
@@ -984,6 +1064,7 @@ function APIConfigurationsPanel({ user }) {
     setMaxTokens(configuration.max_tokens ?? '')
     setError('')
     setMessage('')
+    setActiveConfigurationTab(0)
   }
 
   const discoverOllamaModels = async (event) => {
@@ -1150,16 +1231,29 @@ function APIConfigurationsPanel({ user }) {
   )
   const configurationRuntime = editingConfiguration?.runtime
     ?? selectedModelDetails?.runtime
+  const catalogEmpty = catalog.models.length === 0 && ollamaModels.length === 0
+  const showConfigurationForm = canManage
+    && (unconfiguredExternalModels.length > 0 || Boolean(editingConfiguration))
+
+  const panelHeader = (
+    <PanelHeader
+      title="API configurations"
+      description="Connect your Ollama servers and manage credentials for external model providers."
+    />
+  )
 
   if (user?.role === 'ADMIN') {
-    return <Alert severity="info">API configurations are not available to ADMIN accounts.</Alert>
+    return (
+      <Stack spacing={3}>
+        {panelHeader}
+        <Alert severity="info">API configurations are not available to ADMIN accounts.</Alert>
+      </Stack>
+    )
   }
 
   return (
     <Stack spacing={3}>
-      <Typography variant="h5" component="h2" fontWeight={800}>
-        API Configurations
-      </Typography>
+      {panelHeader}
       {user?.role === 'USER' && user.org_id !== null && (
         <Alert severity="info">
           You can view the models configured by your organization managers. Only managers can add
@@ -1168,263 +1262,315 @@ function APIConfigurationsPanel({ user }) {
       )}
       {error && <Alert severity="error">{error}</Alert>}
       {message && <Alert severity="success">{message}</Alert>}
-      {loading && <CircularProgress aria-label="Loading API configurations" />}
-      {canManage && (
-        <Card className="status-card">
-          <CardContent>
-            <Stack spacing={2} component="form" onSubmit={discoverOllamaModels}>
-              <Box>
-                <Typography variant="h6" fontWeight={700}>
-                  Discover models from your Ollama server
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Enter the local or private-network URL of your Ollama server. Models you add
-                  will belong to your account or organization.
-                </Typography>
-              </Box>
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                <TextField
-                  label="Ollama server URL"
-                  placeholder="http://192.168.1.20:11434"
-                  type="url"
-                  value={ollamaUrl}
-                  onChange={(event) => {
-                    setOllamaUrl(event.target.value)
-                    setDiscoveryOpen(false)
-                  }}
-                  required
-                  fullWidth
-                  disabled={busy}
-                />
-                <Button
-                  type="submit"
-                  variant="contained"
-                  disabled={busy || !ollamaUrl.trim()}
-                  sx={{ minWidth: { sm: 190 } }}
-                >
-                  {busy ? <CircularProgress size={22} /> : 'Discover models'}
-                </Button>
-              </Stack>
-            </Stack>
-          </CardContent>
-        </Card>
+      {loading && (
+        <Box className="profile-loading">
+          <CircularProgress size={28} aria-label="Loading API configurations" />
+        </Box>
       )}
-      {!loading && ollamaModels.length > 0 && (
-        <Card className="status-card">
-          <CardContent>
-            <Stack spacing={2}>
-              <Box>
-                <Typography variant="h6" fontWeight={700}>
-                  Ollama models ({ollamaModels.length})
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  These models are managed by Ollama and do not need API credentials.
-                </Typography>
-              </Box>
-              <TableContainer>
-                <Table size="small" aria-label="Ollama models managed by this account">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Model</TableCell>
-                      <TableCell>Provider</TableCell>
-                      <TableCell>Server</TableCell>
-                      <TableCell>Status</TableCell>
-                      {canManage && <TableCell align="right">Actions</TableCell>}
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {ollamaModels.map((model) => (
-                      <TableRow key={model.model_id}>
-                        <TableCell>
-                          <Typography fontWeight={600}>{model.name}</Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {[model.parameter_size, model.model_format, model.quantization]
-                              .filter(Boolean)
-                              .join(' · ') || model.runtime_model_name}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>{model.provider}</TableCell>
-                        <TableCell sx={{ maxWidth: 240, overflowWrap: 'anywhere' }}>
-                          {model.ollama_base_url}
-                        </TableCell>
-                        <TableCell>
-                          <Chip
-                            size="small"
-                            label={model.is_active ? 'Active' : 'Inactive'}
-                            color={model.is_active ? 'success' : 'default'}
-                          />
-                        </TableCell>
-                        {canManage && (
-                          <TableCell align="right">
-                            <Stack
-                              direction={{ xs: 'column', sm: 'row' }}
-                              spacing={0.5}
-                              justifyContent="flex-end"
-                            >
-                              <Button
-                                size="small"
-                                disabled={busy}
-                                onClick={() => beginEditOllamaModel(model)}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                size="small"
-                                color={model.is_active ? 'error' : 'success'}
-                                disabled={busy}
-                                onClick={() => toggleOllamaModel(model)}
-                              >
-                                {model.is_active ? 'Deactivate' : 'Activate'}
-                              </Button>
-                            </Stack>
-                          </TableCell>
-                        )}
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </Stack>
-          </CardContent>
-        </Card>
-      )}
-      {!loading && catalog.models.length === 0 && ollamaModels.length === 0 && (
+      {!loading && catalogEmpty && (
         <Alert severity="info">
           No active models are available in the catalog yet.
         </Alert>
       )}
-      {!loading && catalog.configurations.length > 0 && (
-        <Card className="status-card">
-          <CardContent>
-            <Stack spacing={1}>
-              <Typography variant="h6" fontWeight={700}>
-                Configured models ({catalog.configurations.length})
-              </Typography>
-              {catalog.configurations.map((configuration) => (
-                <Box key={configuration.model_id} className="profile-member-row">
-                  <Box>
-                    <Typography fontWeight={600}>{configuration.model_name}</Typography>
-                    <Typography variant="body2" color="text.secondary">
-                      {configuration.provider}
-                    </Typography>
-                    {canManage && (
-                      <Typography variant="caption" color="text.secondary">
-                        Credentials are encrypted and never returned to the browser.
-                      </Typography>
-                    )}
-                  </Box>
-                  {canManage && (
-                    <Button
-                      size="small"
-                      disabled={busy}
-                      onClick={() => beginEdit(configuration)}
-                    >
-                      Edit configuration
-                    </Button>
-                  )}
-                </Box>
-              ))}
-            </Stack>
-          </CardContent>
-        </Card>
-      )}
-      {canManage && !loading && unconfiguredExternalModels.length > 0 && (
-        <Card className="status-card">
-          <CardContent>
-            <Stack spacing={2} component="form" onSubmit={submitConfiguration}>
-              <Typography variant="h6" fontWeight={700}>
-                {editingConfiguration ? 'Edit configuration' : 'Add a model configuration'}
-              </Typography>
-              {!editingConfiguration && (
-                <TextField
-                  select
-                  label="Model"
-                  value={selectedModel}
-                  onChange={(event) => setSelectedModel(event.target.value)}
-                  required
-                  disabled={unconfiguredModels.length === 0 || busy}
-                >
-                  {unconfiguredExternalModels.map((model) => (
-                    <MenuItem key={model.model_id} value={String(model.model_id)}>
-                      {model.provider} — {model.name}
-                    </MenuItem>
-                  ))}
-                </TextField>
+      {!loading && (
+        <Stack spacing={3}>
+          <Tabs
+            value={activeConfigurationTab}
+            onChange={(_, value) => setActiveConfigurationTab(value)}
+            variant="scrollable"
+            scrollButtons="auto"
+            aria-label="API configuration types"
+            className="organization-option-tabs"
+          >
+            <Tab
+              label="External models"
+              id="api-configuration-tab-external"
+              aria-controls="api-configuration-panel-external"
+            />
+            <Tab
+              label="Local models (Ollama)"
+              id="api-configuration-tab-local"
+              aria-controls="api-configuration-panel-local"
+            />
+          </Tabs>
+          {activeConfigurationTab === 0 && (
+            <Stack
+              spacing={3}
+              className="organization-option-content"
+              role="tabpanel"
+              id="api-configuration-panel-external"
+              aria-labelledby="api-configuration-tab-external"
+            >
+              {catalog.configurations.length > 0 && (
+                <Panel>
+                  <PanelBlock title={`Configured models (${catalog.configurations.length})`}>
+                    <Box className="profile-list">
+                      {catalog.configurations.map((configuration) => (
+                        <Box key={configuration.model_id} className="profile-row">
+                          <Box className="profile-row-text">
+                            <Typography fontWeight={600}>{configuration.model_name}</Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {configuration.provider}
+                            </Typography>
+                            {canManage && (
+                              <Typography variant="caption" color="text.secondary" component="p">
+                                Credentials are encrypted and never returned to the browser.
+                              </Typography>
+                            )}
+                          </Box>
+                          {canManage && (
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              disabled={busy}
+                              onClick={() => beginEdit(configuration)}
+                            >
+                              Edit configuration
+                            </Button>
+                          )}
+                        </Box>
+                      ))}
+                    </Box>
+                  </PanelBlock>
+                </Panel>
               )}
-              {editingConfiguration && (
-                <Typography color="text.secondary">
-                  {editingConfiguration.provider} — {editingConfiguration.model_name}
-                </Typography>
-              )}
-              {configurationRuntime !== 'OLLAMA' && (
-                <>
-                  <TextField
-                    label="Credentials (JSON)"
-                    value={credentialsJson}
-                    onChange={(event) => setCredentialsJson(event.target.value)}
-                    placeholder={editingConfiguration
-                      ? 'Leave blank to keep the saved credentials'
-                      : '{"api_key":"your-key"}'}
-                    helperText="Credentials are encrypted before being stored. Provider-specific forms will be added later."
-                    multiline
-                    minRows={3}
-                    required={!editingConfiguration}
-                    disabled={busy}
-                  />
-                  <TextField
-                    label="Endpoint (optional)"
-                    value={endpoint}
-                    onChange={(event) => setEndpoint(event.target.value)}
-                    disabled={busy}
-                  />
-                </>
-              )}
-              {configurationRuntime !== 'OLLAMA' && (
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-                  <TextField
-                    label="Temperature (optional)"
-                    type="number"
-                    value={temperature}
-                    onChange={(event) => setTemperature(event.target.value)}
-                    inputProps={{ min: 0, max: 9.9999, step: 0.1 }}
-                    disabled={busy}
-                    fullWidth
-                  />
-                  <TextField
-                    label="Maximum tokens (optional)"
-                    type="number"
-                    value={maxTokens}
-                    onChange={(event) => setMaxTokens(event.target.value)}
-                    inputProps={{ min: 1, step: 1 }}
-                    disabled={busy}
-                    fullWidth
-                  />
-                </Stack>
-              )}
-              {unconfiguredExternalModels.length === 0 && !editingConfiguration && (
-                <Typography color="text.secondary">
-                  All external models already have a configuration. Ollama models do not require one.
-                </Typography>
-              )}
-              <Stack direction="row" spacing={1}>
-                {configurationRuntime !== 'OLLAMA' && (
-                  <Button
-                    type="submit"
-                    variant="contained"
-                    disabled={busy || (!editingConfiguration && !selectedModel)}
+              {showConfigurationForm && (
+                <Panel component="form" onSubmit={submitConfiguration}>
+                  <PanelBlock
+                    title={editingConfiguration ? 'Edit configuration' : 'Add a model configuration'}
+                    description={editingConfiguration
+                      ? `${editingConfiguration.provider} — ${editingConfiguration.model_name}`
+                      : 'Store the credentials needed to call an external model provider.'}
                   >
-                    {busy ? <CircularProgress size={22} /> : 'Save configuration'}
-                  </Button>
-                )}
-                {editingConfiguration && (
-                  <Button type="button" disabled={busy} onClick={resetForm}>
-                    Cancel
-                  </Button>
-                )}
-              </Stack>
+                    <Stack spacing={3}>
+                      {!editingConfiguration && (
+                        <TextField
+                          select
+                          label="Model"
+                          value={selectedModel}
+                          onChange={(event) => setSelectedModel(event.target.value)}
+                          required
+                          fullWidth
+                          disabled={unconfiguredModels.length === 0 || busy}
+                        >
+                          {unconfiguredExternalModels.map((model) => (
+                            <MenuItem key={model.model_id} value={String(model.model_id)}>
+                              {model.provider} — {model.name}
+                            </MenuItem>
+                          ))}
+                        </TextField>
+                      )}
+                      {configurationRuntime !== 'OLLAMA' && (
+                        <>
+                          <TextField
+                            label="Credentials (JSON)"
+                            value={credentialsJson}
+                            onChange={(event) => setCredentialsJson(event.target.value)}
+                            placeholder={editingConfiguration
+                              ? 'Leave blank to keep the saved credentials'
+                              : '{"api_key":"your-key"}'}
+                            helperText="Credentials are encrypted before being stored. Provider-specific forms will be added later."
+                            multiline
+                            minRows={3}
+                            required={!editingConfiguration}
+                            disabled={busy}
+                            fullWidth
+                          />
+                          <TextField
+                            label="Endpoint (optional)"
+                            value={endpoint}
+                            onChange={(event) => setEndpoint(event.target.value)}
+                            disabled={busy}
+                            fullWidth
+                          />
+                        </>
+                      )}
+                      {configurationRuntime !== 'OLLAMA' && (
+                        <Box className="form-grid">
+                          <TextField
+                            label="Temperature (optional)"
+                            type="number"
+                            value={temperature}
+                            onChange={(event) => setTemperature(event.target.value)}
+                            inputProps={{ min: 0, max: 9.9999, step: 0.1 }}
+                            disabled={busy}
+                            fullWidth
+                          />
+                          <TextField
+                            label="Maximum tokens (optional)"
+                            type="number"
+                            value={maxTokens}
+                            onChange={(event) => setMaxTokens(event.target.value)}
+                            inputProps={{ min: 1, step: 1 }}
+                            disabled={busy}
+                            fullWidth
+                          />
+                        </Box>
+                      )}
+                      {unconfiguredExternalModels.length === 0 && !editingConfiguration && (
+                        <Typography color="text.secondary">
+                          All external models already have a configuration. Ollama models do not require one.
+                        </Typography>
+                      )}
+                    </Stack>
+                  </PanelBlock>
+                  {(configurationRuntime !== 'OLLAMA' || editingConfiguration) && (
+                    <PanelFooter>
+                      {editingConfiguration && (
+                        <Button
+                          type="button"
+                          variant="outlined"
+                          color="inherit"
+                          disabled={busy}
+                          onClick={resetForm}
+                        >
+                          Cancel
+                        </Button>
+                      )}
+                      {configurationRuntime !== 'OLLAMA' && (
+                        <Button
+                          type="submit"
+                          variant="contained"
+                          disabled={busy || (!editingConfiguration && !selectedModel)}
+                        >
+                          {busy ? <CircularProgress size={22} /> : 'Save configuration'}
+                        </Button>
+                      )}
+                    </PanelFooter>
+                  )}
+                </Panel>
+              )}
+              {!catalogEmpty && !showConfigurationForm && catalog.configurations.length === 0 && (
+                <Alert severity="info">
+                  {canManage
+                    ? 'No external models are available in the catalog yet.'
+                    : 'Your organization has not configured any external models yet.'}
+                </Alert>
+              )}
             </Stack>
-          </CardContent>
-        </Card>
+          )}
+          {activeConfigurationTab === 1 && (
+            <Stack
+              spacing={3}
+              className="organization-option-content"
+              role="tabpanel"
+              id="api-configuration-panel-local"
+              aria-labelledby="api-configuration-tab-local"
+            >
+              {canManage && (
+                <Panel component="form" onSubmit={discoverOllamaModels}>
+                  <PanelBlock
+                    title="Discover models from your Ollama server"
+                    description="Enter the local or private-network URL of your Ollama server. Models you add will belong to your account or organization."
+                  >
+                    <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+                      <TextField
+                        label="Ollama server URL"
+                        placeholder="http://192.168.1.20:11434"
+                        type="url"
+                        value={ollamaUrl}
+                        onChange={(event) => {
+                          setOllamaUrl(event.target.value)
+                          setDiscoveryOpen(false)
+                        }}
+                        required
+                        fullWidth
+                        disabled={busy}
+                      />
+                      <Button
+                        type="submit"
+                        variant="contained"
+                        disabled={busy || !ollamaUrl.trim()}
+                        sx={{ minWidth: { sm: 190 }, flexShrink: 0 }}
+                      >
+                        {busy ? <CircularProgress size={22} /> : 'Discover models'}
+                      </Button>
+                    </Stack>
+                  </PanelBlock>
+                </Panel>
+              )}
+              {ollamaModels.length > 0 && (
+                <Panel>
+                  <PanelBlock
+                    title={`Ollama models (${ollamaModels.length})`}
+                    description="These models are managed by Ollama and do not need API credentials."
+                  />
+                  <TableContainer className="profile-table">
+                    <Table size="small" aria-label="Ollama models managed by this account">
+                      <TableHead>
+                        <TableRow>
+                          <TableCell>Model</TableCell>
+                          <TableCell>Provider</TableCell>
+                          <TableCell>Server</TableCell>
+                          <TableCell>Status</TableCell>
+                          {canManage && <TableCell align="right">Actions</TableCell>}
+                        </TableRow>
+                      </TableHead>
+                      <TableBody>
+                        {ollamaModels.map((model) => (
+                          <TableRow key={model.model_id}>
+                            <TableCell>
+                              <Typography fontWeight={600}>{model.name}</Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                {[model.parameter_size, model.model_format, model.quantization]
+                                  .filter(Boolean)
+                                  .join(' · ') || model.runtime_model_name}
+                              </Typography>
+                            </TableCell>
+                            <TableCell>{model.provider}</TableCell>
+                            <TableCell sx={{ maxWidth: 240, overflowWrap: 'anywhere' }}>
+                              {model.ollama_base_url}
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                size="small"
+                                label={model.is_active ? 'Active' : 'Inactive'}
+                                color={model.is_active ? 'success' : 'default'}
+                              />
+                            </TableCell>
+                            {canManage && (
+                              <TableCell align="right">
+                                <Stack
+                                  direction={{ xs: 'column', sm: 'row' }}
+                                  spacing={1}
+                                  justifyContent="flex-end"
+                                >
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color="inherit"
+                                    disabled={busy}
+                                    onClick={() => beginEditOllamaModel(model)}
+                                  >
+                                    Edit
+                                  </Button>
+                                  <Button
+                                    size="small"
+                                    variant="outlined"
+                                    color={model.is_active ? 'error' : 'primary'}
+                                    disabled={busy}
+                                    onClick={() => toggleOllamaModel(model)}
+                                  >
+                                    {model.is_active ? 'Deactivate' : 'Activate'}
+                                  </Button>
+                                </Stack>
+                              </TableCell>
+                            )}
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </TableContainer>
+                </Panel>
+              )}
+              {!catalogEmpty && !canManage && ollamaModels.length === 0 && (
+                <Alert severity="info">
+                  Your organization has not added any Ollama models yet.
+                </Alert>
+              )}
+            </Stack>
+          )}
+        </Stack>
       )}
       <Dialog
         open={discoveryOpen}
@@ -1441,48 +1587,44 @@ function APIConfigurationsPanel({ user }) {
               No models were found at this Ollama address.
             </Alert>
           ) : (
-            <Stack spacing={1}>
+            <Box className="profile-list">
               {discoveredOllamaModels.map((model) => {
                 const registeredModel = ollamaModels.find(
                   (entry) => entry.runtime_model_name?.toLowerCase() === model.name.toLowerCase()
                     && entry.ollama_base_url === ollamaUrl.trim().replace(/\/+$/, ''),
                 )
                 return (
-                  <Box key={model.name} className="record-row">
-                    <Stack
-                      direction={{ xs: 'column', sm: 'row' }}
-                      justifyContent="space-between"
-                      alignItems={{ sm: 'center' }}
-                      spacing={1}
-                    >
-                      <Box>
-                        <Typography fontWeight={700}>{model.name}</Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {[model.family, model.parameter_size, model.model_format, model.quantization]
-                            .filter(Boolean)
-                            .join(' · ') || 'No additional metadata'}
-                        </Typography>
-                      </Box>
-                      {registeredModel?.is_active ? (
-                        <Chip size="small" color="success" label="Already added" />
-                      ) : (
-                        <Button
-                          variant="outlined"
-                          disabled={busy}
-                          onClick={() => registerDiscoveredOllamaModel(model)}
-                        >
-                          {registeredModel ? 'Reactivate' : 'Add model'}
-                        </Button>
-                      )}
-                    </Stack>
+                  <Box key={model.name} className="profile-row">
+                    <Box className="profile-row-text">
+                      <Typography fontWeight={600}>{model.name}</Typography>
+                      <Typography variant="body2" color="text.secondary">
+                        {[model.family, model.parameter_size, model.model_format, model.quantization]
+                          .filter(Boolean)
+                          .join(' · ') || 'No additional metadata'}
+                      </Typography>
+                    </Box>
+                    {registeredModel?.is_active ? (
+                      <Chip size="small" color="success" label="Already added" />
+                    ) : (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        disabled={busy}
+                        onClick={() => registerDiscoveredOllamaModel(model)}
+                      >
+                        {registeredModel ? 'Reactivate' : 'Add model'}
+                      </Button>
+                    )}
                   </Box>
                 )
               })}
-            </Stack>
+            </Box>
           )}
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setDiscoveryOpen(false)} disabled={busy}>Close</Button>
+          <Button color="inherit" onClick={() => setDiscoveryOpen(false)} disabled={busy}>
+            Close
+          </Button>
         </DialogActions>
       </Dialog>
       <Dialog
@@ -1505,6 +1647,7 @@ function APIConfigurationsPanel({ user }) {
                   name: event.target.value,
                 })}
                 required
+                fullWidth
               />
               <TextField
                 label="Description"
@@ -1516,11 +1659,14 @@ function APIConfigurationsPanel({ user }) {
                 multiline
                 minRows={3}
                 inputProps={{ maxLength: 2000 }}
+                fullWidth
               />
             </Stack>
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setOllamaEditModel(null)} disabled={busy}>Cancel</Button>
+            <Button color="inherit" onClick={() => setOllamaEditModel(null)} disabled={busy}>
+              Cancel
+            </Button>
             <Button type="submit" variant="contained" disabled={busy || !ollamaEditForm.name.trim()}>
               Save model
             </Button>
@@ -1536,6 +1682,60 @@ function requestStatusLabel(status) {
   if (status === 'REJECTED') return 'Rejected'
   if (status === 'CANCELLED') return 'Cancelled after joining another organization'
   return 'Pending'
+}
+
+function PanelHeader({ title, description }) {
+  return (
+    <div className="profile-panel-header">
+      <h2 className="section-title">{title}</h2>
+      {description && <p className="muted">{description}</p>}
+    </div>
+  )
+}
+
+function Panel({ component = 'section', children, ...props }) {
+  return (
+    <Box component={component} className="profile-card" {...props}>
+      {children}
+    </Box>
+  )
+}
+
+function PanelBlock({ title, description, action, children }) {
+  const hasHeader = Boolean(title || description || action)
+  return (
+    <div className="profile-card-block">
+      {hasHeader && (
+        <div className={children ? 'profile-card-header' : 'profile-card-header profile-card-header--solo'}>
+          <div className="profile-card-heading">
+            {title && <h3 className="profile-card-title">{title}</h3>}
+            {description && <p className="profile-card-description">{description}</p>}
+          </div>
+          {action && <div className="profile-card-action">{action}</div>}
+        </div>
+      )}
+      {children}
+    </div>
+  )
+}
+
+function PanelFooter({ children }) {
+  return <div className="profile-card-footer">{children}</div>
+}
+
+function EmptyPanel({ title }) {
+  return (
+    <Stack spacing={3}>
+      <PanelHeader title={title} />
+      <Panel>
+        <div className="profile-card-block profile-empty-panel">
+          <Typography color="text.secondary">
+            There are no settings in this section yet.
+          </Typography>
+        </div>
+      </Panel>
+    </Stack>
+  )
 }
 
 export default ProfilePage

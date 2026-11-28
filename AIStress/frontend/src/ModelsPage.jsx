@@ -7,9 +7,9 @@ import {
   CardContent,
   Chip,
   CircularProgress,
-  Container,
   Drawer,
   FormControl,
+  InputAdornment,
   InputLabel,
   MenuItem,
   Select,
@@ -25,6 +25,9 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded'
+import RefreshRounded from '@mui/icons-material/RefreshRounded'
+import SearchRounded from '@mui/icons-material/SearchRounded'
 import AppHeader from './AppHeader.jsx'
 import { request } from './api.js'
 import { useAuth } from './useAuth.js'
@@ -39,10 +42,109 @@ const categoryLabels = {
   ESPECIALIZADO_EN_RAZONAMIENTO: 'Reasoning',
 }
 
+const sortOptions = [
+  { value: 'name', label: 'Name' },
+  { value: 'provider', label: 'Provider' },
+  { value: 'runtime', label: 'Management' },
+  { value: 'category', label: 'Category' },
+]
+
+const isLocalModel = (model) => model.runtime === 'OLLAMA'
+
+// true / false when known, undefined when there is no status data for the model.
+function getConnectionStatus(model, statusByModel, externalStatusByModel) {
+  return isLocalModel(model)
+    ? statusByModel[model.model_id]
+    : externalStatusByModel[model.model_id]
+}
+
+// Status key matching the short labels shown by ConnectionChip; used by the Connection filter.
+function getConnectionStatusKey(model, statusByModel, externalStatusByModel) {
+  const status = getConnectionStatus(model, statusByModel, externalStatusByModel)
+  if (status === undefined) return 'unknown'
+  if (isLocalModel(model)) return status ? 'available' : 'unavailable'
+  return status ? 'configured' : 'not_configured'
+}
+
+const connectionFilterOptions = ['available', 'unavailable', 'configured', 'not_configured', 'unknown']
+
+const connectionFilterLabels = {
+  available: 'Available',
+  unavailable: 'Unavailable',
+  configured: 'Configured',
+  not_configured: 'Not configured',
+  unknown: 'Unknown',
+}
+
+const connectionLabels = {
+  local: {
+    short: { true: 'Available', false: 'Unavailable', unknown: 'Unknown' },
+    detailed: {
+      true: 'Available in Ollama',
+      false: 'Unavailable in Ollama',
+      unknown: 'Status not checked',
+    },
+  },
+  external: {
+    short: { true: 'Configured', false: 'Not configured', unknown: 'Unknown' },
+    detailed: {
+      true: 'API configured',
+      false: 'API not configured',
+      unknown: 'Configuration status unknown',
+    },
+  },
+}
+
+// Small colored dot + neutral outlined chip: color is reserved for connection status.
+function StatusDot({ tone }) {
+  return <span className={`models-status-dot models-status-dot--${tone}`} aria-hidden="true" />
+}
+
+function ConnectionChip({ model, status, detailed = false, sx }) {
+  const labels = connectionLabels[isLocalModel(model) ? 'local' : 'external'][
+    detailed ? 'detailed' : 'short'
+  ]
+  const key = status === undefined ? 'unknown' : String(Boolean(status))
+  const tone = status === undefined ? 'neutral' : status ? 'success' : 'warning'
+  return (
+    <Chip
+      size={detailed ? 'medium' : 'small'}
+      variant="outlined"
+      icon={<StatusDot tone={tone} />}
+      label={labels[key]}
+      className="models-connection-chip"
+      sx={sx}
+    />
+  )
+}
+
+function DeploymentChip({ model, size = 'small' }) {
+  const local = isLocalModel(model)
+  return (
+    <Chip
+      size={size}
+      variant="outlined"
+      label={local ? 'Local' : 'External'}
+      className="models-deployment-chip"
+    />
+  )
+}
+
+// Neutral gray metadata chip (category, provider, parameter size).
+function MetaChip({ label, size = 'small' }) {
+  return <Chip size={size} label={label} className="models-meta-chip" />
+}
+
+// Outlined chip for capability tags.
+function TagChip({ label }) {
+  return <Chip size="small" variant="outlined" label={label} className="models-tag-chip" />
+}
+
 function ModelsPage() {
   const { user, loading: authLoading } = useAuth()
   const [models, setModels] = useState([])
   const [statusByModel, setStatusByModel] = useState({})
+  const [externalStatusByModel, setExternalStatusByModel] = useState({})
   const [serverAvailable, setServerAvailable] = useState(null)
   const [statusError, setStatusError] = useState('')
   const [loading, setLoading] = useState(true)
@@ -50,10 +152,8 @@ function ModelsPage() {
   const [search, setSearch] = useState('')
   const [provider, setProvider] = useState('')
   const [category, setCategory] = useState('')
-  const [family, setFamily] = useState('')
-  const [parameterSize, setParameterSize] = useState('')
-  const [modelFormat, setModelFormat] = useState('')
   const [capability, setCapability] = useState('')
+  const [connection, setConnection] = useState('')
   const [sort, setSort] = useState('name')
   const [view, setView] = useState(1)
   const [selectedModel, setSelectedModel] = useState(null)
@@ -64,13 +164,10 @@ function ModelsPage() {
     if (search.trim()) params.set('q', search.trim())
     if (provider) params.set('provider', provider)
     if (category) params.set('category', category)
-    if (family) params.set('family', family)
-    if (parameterSize) params.set('parameter_size', parameterSize)
-    if (modelFormat) params.set('model_format', modelFormat)
     if (capability) params.set('capability', capability)
     params.set('sort', sort)
     return params.toString()
-  }, [search, provider, category, family, parameterSize, modelFormat, capability, sort])
+  }, [search, provider, category, capability, sort])
 
   const loadModels = useCallback(async () => {
     setError('')
@@ -85,9 +182,6 @@ function ModelsPage() {
   }, [query])
 
   const refreshOllamaStatus = useCallback(async () => {
-    if (!user || authLoading) return
-    setRefreshing(true)
-    setStatusError('')
     try {
       const result = await request('/api/models/status/ollama')
       setServerAvailable(result.server_available)
@@ -101,10 +195,32 @@ function ModelsPage() {
       setServerAvailable(false)
       setStatusByModel({})
       setStatusError(cause.message)
+    }
+  }, [])
+
+  const refreshExternalStatus = useCallback(async () => {
+    try {
+      const result = await request('/api/models/status/external')
+      const entries = Array.isArray(result?.models) ? result.models : []
+      setExternalStatusByModel(
+        Object.fromEntries(entries.map((item) => [item.model_id, Boolean(item.configured)])),
+      )
+    } catch {
+      // Unknown status: leave external models as "Unknown" without breaking the page.
+      setExternalStatusByModel({})
+    }
+  }, [])
+
+  const refreshStatus = useCallback(async () => {
+    if (!user || authLoading) return
+    setRefreshing(true)
+    setStatusError('')
+    try {
+      await Promise.all([refreshOllamaStatus(), refreshExternalStatus()])
     } finally {
       setRefreshing(false)
     }
-  }, [user, authLoading])
+  }, [user, authLoading, refreshOllamaStatus, refreshExternalStatus])
 
   useEffect(() => {
     const timeoutId = window.setTimeout(loadModels, 0)
@@ -113,301 +229,358 @@ function ModelsPage() {
 
   useEffect(() => {
     if (!user || authLoading) return undefined
-    const initialTimeoutId = window.setTimeout(refreshOllamaStatus, 0)
-    const intervalId = window.setInterval(refreshOllamaStatus, 60_000)
+    const initialTimeoutId = window.setTimeout(refreshStatus, 0)
+    const intervalId = window.setInterval(refreshStatus, 60_000)
     return () => {
       window.clearTimeout(initialTimeoutId)
       window.clearInterval(intervalId)
     }
-  }, [user, authLoading, refreshOllamaStatus])
+  }, [user, authLoading, refreshStatus])
 
   const providers = [...new Set(models.map((item) => item.provider).filter(Boolean))].sort()
   const categories = [...new Set(models.map((item) => item.category).filter(Boolean))].sort()
-  const families = [...new Set(models.map((item) => item.family).filter(Boolean))].sort()
-  const parameterSizes = [...new Set(models.map((item) => item.parameter_size).filter(Boolean))].sort()
-  const formats = [...new Set(models.map((item) => item.model_format).filter(Boolean))].sort()
   const capabilities = [
     ...new Set(models.flatMap((item) => item.capabilities ?? [])),
   ].sort()
 
+  // Connection status is only fetched for logged-in users, so the filter only applies to them.
+  const filteredModels = useMemo(() => {
+    if (!user || !connection) return models
+    return models.filter(
+      (model) => getConnectionStatusKey(model, statusByModel, externalStatusByModel) === connection,
+    )
+  }, [models, user, connection, statusByModel, externalStatusByModel])
+
+  const clearFilters = () => {
+    setProvider('')
+    setCategory('')
+    setCapability('')
+    setConnection('')
+    setSearch('')
+  }
+
+  const serverTone = serverAvailable === null ? 'neutral' : serverAvailable ? 'success' : 'danger'
+  const serverLabel = serverAvailable === null
+    ? 'Checking Ollama…'
+    : serverAvailable
+      ? 'Ollama server connected'
+      : 'Ollama server unavailable'
+
   return (
     <Box className="app-shell">
       <AppHeader />
-      <Container maxWidth="xl" component="main" sx={{ py: { xs: 4, md: 7 } }}>
-        <Stack spacing={3}>
-          <Box>
-            <Typography variant="overline" color="primary" fontWeight={800}>
-              AIStress · Model catalog
-            </Typography>
-            <Typography variant="h2" component="h1" fontWeight={800}>
-              AI Models
-            </Typography>
-            <Typography color="text.secondary" sx={{ mt: 1, maxWidth: 760 }}>
+      <Box component="main" className="page-container main-content models-page">
+        <header className="page-header">
+          <div>
+            <h1 className="page-title">AI Models</h1>
+            <p className="page-subtitle">
               Browse active models and compare their providers, capabilities, and technical details.
-            </Typography>
-          </Box>
-
-          <Box className="models-search-row">
-            <TextField
-              label="Search name, provider, or description"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              fullWidth
-              size="small"
-              className="models-search-field"
-            />
-          </Box>
-
+            </p>
+          </div>
           {user && (
-            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
-              <Chip
-                label={
-                  serverAvailable === null
-                    ? 'Checking Ollama…'
-                    : serverAvailable
-                      ? 'Ollama server connected'
-                      : 'Ollama server unavailable'
-                }
-                color={
-                  serverAvailable === null
-                    ? 'default'
-                    : serverAvailable
-                      ? 'success'
-                      : 'error'
-                }
+            <div className="models-server-status">
+              <span className="models-server-status__label" role="status">
+                <StatusDot tone={serverTone} />
+                {serverLabel}
+              </span>
+              <Button
+                size="small"
                 variant="outlined"
-              />
-              <Button onClick={refreshOllamaStatus} disabled={refreshing}>
-                {refreshing ? <CircularProgress size={18} /> : 'Refresh status'}
+                color="inherit"
+                onClick={refreshStatus}
+                disabled={refreshing}
+                aria-busy={refreshing}
+                startIcon={
+                  <RefreshRounded
+                    className={refreshing ? 'models-refresh-icon models-refresh-icon--spinning' : 'models-refresh-icon'}
+                  />
+                }
+                className="models-refresh-button"
+              >
+                {refreshing ? 'Refreshing…' : 'Refresh status'}
               </Button>
-              {statusError && <Typography variant="body2" color="error">{statusError}</Typography>}
-            </Stack>
+            </div>
           )}
+        </header>
 
-          {error && <Alert severity="error">{error}</Alert>}
-          <Box className="models-catalog-layout">
-            <Card className="status-card models-filter-panel">
-              <CardContent>
-                <Stack spacing={2}>
-                  <Typography variant="h6" fontWeight={700}>Filter models</Typography>
-                  <FilterSelect
-                    label="Provider / family"
-                    value={provider}
-                    options={providers}
-                    onChange={setProvider}
-                  />
-                  <FilterSelect
-                    label="Category"
-                    value={category}
-                    options={categories}
-                    labels={categoryLabels}
-                    onChange={setCategory}
-                  />
-                  <FilterSelect
-                    label="Family"
-                    value={family}
-                    options={families}
-                    onChange={setFamily}
-                  />
-                  <FilterSelect
-                    label="Parameter size"
-                    value={parameterSize}
-                    options={parameterSizes}
-                    onChange={setParameterSize}
-                  />
-                  <FilterSelect
-                    label="Format"
-                    value={modelFormat}
-                    options={formats}
-                    onChange={setModelFormat}
-                  />
-                  <FilterSelect
-                    label="Capability"
-                    value={capability}
-                    options={capabilities}
-                    onChange={setCapability}
-                  />
-                  <FormControl fullWidth size="small">
-                    <InputLabel id="model-sort-label">Sort by</InputLabel>
-                    <Select
-                      labelId="model-sort-label"
-                      label="Sort by"
-                      value={sort}
-                      onChange={(event) => setSort(event.target.value)}
-                    >
-                      <MenuItem value="name">Name</MenuItem>
-                      <MenuItem value="provider">Provider</MenuItem>
-                    </Select>
-                  </FormControl>
-                  <Button
-                    onClick={() => {
-                      setProvider('')
-                      setCategory('')
-                      setFamily('')
-                      setParameterSize('')
-                      setModelFormat('')
-                      setCapability('')
-                      setSearch('')
-                    }}
-                  >
-                    Clear filters
-                  </Button>
-                </Stack>
-              </CardContent>
-            </Card>
+        {user && statusError && (
+          <Typography variant="body2" color="error" className="models-status-error">
+            {statusError}
+          </Typography>
+        )}
 
-            <Stack spacing={2} sx={{ minWidth: 0 }}>
-              <Stack direction="row" justifyContent="space-between" alignItems="center">
-                <Typography color="text.secondary">
-                  {models.length} active {models.length === 1 ? 'model' : 'models'}
-                </Typography>
-                <Tabs value={view} onChange={(_, value) => setView(value)} aria-label="Model display">
-                  <Tab label="Cards" />
-                  <Tab label="Table" />
-                </Tabs>
-              </Stack>
-              {loading ? (
-                <CircularProgress aria-label="Loading models" />
-              ) : models.length === 0 ? (
-                <Alert severity="info">
-                  No active models match your filters. The catalog may not have been populated yet.
-                </Alert>
-              ) : view === 0 ? (
-                <Box className="models-card-grid">
-                  {models.map((model) => (
-                    <ModelCard
-                      key={model.model_id}
-                      model={model}
-                      status={statusByModel[model.model_id]}
-                      showStatus={Boolean(user) && model.runtime === 'OLLAMA'}
-                      onOpen={() => setSelectedModel(model)}
-                    />
-                  ))}
-                </Box>
-              ) : (
-                <ModelTable
-                  models={models}
-                  statusByModel={statusByModel}
-                  showStatus={Boolean(user)}
-                  onOpen={setSelectedModel}
+        <TextField
+          label="Search name, provider, or description"
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          fullWidth
+          className="models-search-field"
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchRounded fontSize="small" className="models-search-icon" />
+                </InputAdornment>
+              ),
+            },
+          }}
+        />
+
+        {error && <Alert severity="error" className="models-alert">{error}</Alert>}
+
+        <Box className="models-catalog-layout">
+          <aside className="models-filter-panel" aria-label="Filter models">
+            <div className="models-filter-header">
+              <h2 className="models-filter-title">Filters</h2>
+              <Button size="small" variant="text" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </div>
+
+            <FilterGroup label="Source">
+              <FilterSelect
+                label="Provider / family"
+                value={provider}
+                options={providers}
+                onChange={setProvider}
+              />
+            </FilterGroup>
+
+            <FilterGroup label="Type">
+              <FilterSelect
+                label="Category"
+                value={category}
+                options={categories}
+                labels={categoryLabels}
+                onChange={setCategory}
+              />
+              <FilterSelect
+                label="Capability"
+                value={capability}
+                options={capabilities}
+                onChange={setCapability}
+              />
+            </FilterGroup>
+
+            {user && (
+              <FilterGroup label="Availability">
+                <FilterSelect
+                  label="Connection"
+                  value={connection}
+                  options={connectionFilterOptions}
+                  labels={connectionFilterLabels}
+                  onChange={setConnection}
                 />
-              )}
-            </Stack>
+              </FilterGroup>
+            )}
+          </aside>
+
+          <Box className="models-results">
+            <div className="models-toolbar">
+              <div className="models-toolbar-meta">
+                <Typography variant="body2" className="models-count">
+                  <strong>{filteredModels.length}</strong> active {filteredModels.length === 1 ? 'model' : 'models'}
+                </Typography>
+                <FormControl size="small" className="models-sort-control">
+                  <InputLabel id="model-sort-label">Sort by</InputLabel>
+                  <Select
+                    labelId="model-sort-label"
+                    label="Sort by"
+                    value={sort}
+                    onChange={(event) => setSort(event.target.value)}
+                  >
+                    {sortOptions.map((option) => (
+                      <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>
+                    ))}
+                  </Select>
+                </FormControl>
+              </div>
+              <Tabs
+                value={view}
+                onChange={(_, value) => setView(value)}
+                aria-label="Model display"
+                className="models-view-tabs"
+              >
+                <Tab label="Cards" />
+                <Tab label="Table" />
+              </Tabs>
+            </div>
+            {loading ? (
+              <Box className="models-loading">
+                <CircularProgress size={28} aria-label="Loading models" />
+              </Box>
+            ) : filteredModels.length === 0 ? (
+              <div className="models-empty">
+                <Typography fontWeight={600}>No models found</Typography>
+                <Typography variant="body2" className="muted">
+                  No active models match your filters. The catalog may not have been populated yet.
+                </Typography>
+              </div>
+            ) : view === 0 ? (
+              <Box className="models-card-grid">
+                {filteredModels.map((model) => (
+                  <ModelCard
+                    key={model.model_id}
+                    model={model}
+                    status={getConnectionStatus(model, statusByModel, externalStatusByModel)}
+                    showStatus={Boolean(user)}
+                    onOpen={() => setSelectedModel(model)}
+                  />
+                ))}
+              </Box>
+            ) : (
+              <ModelTable
+                models={filteredModels}
+                statusByModel={statusByModel}
+                externalStatusByModel={externalStatusByModel}
+                showStatus={Boolean(user)}
+                onOpen={setSelectedModel}
+              />
+            )}
           </Box>
-        </Stack>
-      </Container>
+        </Box>
+      </Box>
       <Drawer
         anchor="right"
         open={Boolean(selectedModel)}
         onClose={() => setSelectedModel(null)}
-        PaperProps={{
-          sx: {
-            width: { xs: '100%', md: '33.333vw' },
-            maxWidth: 'none',
-            p: 0,
-            bgcolor: 'background.default',
-            boxSizing: 'border-box',
-            overflowX: 'hidden',
+        slotProps={{
+          paper: {
+            sx: {
+              width: { xs: '100%', sm: 480, md: 'max(480px, 33.333vw)' },
+              maxWidth: '100%',
+              p: 0,
+              bgcolor: 'background.default',
+              boxSizing: 'border-box',
+              overflowX: 'hidden',
+            },
           },
         }}
       >
         {selectedModel && (
           <Box className="model-details-drawer">
-            <Stack spacing={3}>
-              <Box>
-                <Stack direction="row" justifyContent="space-between" alignItems="center">
-                  <Typography variant="overline" color="primary" fontWeight={800}>
-                    Model details
-                  </Typography>
-                  <Button
-                    size="small"
-                    onClick={() => setSelectedModel(null)}
-                    aria-label="Close model details"
-                  >
-                    Close
-                  </Button>
-                </Stack>
-                <Typography
-                  variant="h4"
-                  fontWeight={800}
-                  sx={{ fontSize: { xs: '1.6rem', md: '2rem' }, overflowWrap: 'anywhere' }}
-                >
-                  {selectedModel.name}
-                </Typography>
-              </Box>
-              <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-                <Chip
-                  label={selectedModel.provider}
-                  sx={{ bgcolor: '#e0f2f1', color: '#00695c', fontWeight: 700 }}
-                />
-                <Chip
-                  label={categoryLabels[selectedModel.category] ?? selectedModel.category}
-                  sx={{ bgcolor: '#ede7f6', color: '#4527a0', fontWeight: 700 }}
-                />
-              </Stack>
-              {user && selectedModel.runtime === 'OLLAMA' && (
-                <Chip
-                  label={
-                    statusByModel[selectedModel.model_id] === undefined
-                      ? 'Status not checked'
-                      : statusByModel[selectedModel.model_id]
-                        ? 'Available in Ollama'
-                        : 'Unavailable in Ollama'
-                  }
-                  color={statusByModel[selectedModel.model_id] ? 'success' : 'warning'}
-                  sx={{ alignSelf: 'flex-start' }}
-                />
+            <div className="model-details-topbar">
+              <p className="page-eyebrow model-details-eyebrow">Model details</p>
+              <Button
+                size="small"
+                variant="text"
+                onClick={() => setSelectedModel(null)}
+                aria-label="Close model details"
+              >
+                Close
+              </Button>
+            </div>
+
+            <div className="model-details-heading">
+              <Typography variant="h4" component="h2" className="model-details-name">
+                {selectedModel.name}
+              </Typography>
+              {selectedModel.version && (
+                <Typography className="model-details-version">{selectedModel.version}</Typography>
               )}
-              {user && selectedModel.runtime === 'OLLAMA' && (
-                statusError ? (
-                  <Alert severity="error">{statusError}</Alert>
-                ) : statusByModel[selectedModel.model_id] === false ? (
-                  <Alert severity="warning">
-                    This model is not currently installed on the configured Ollama server.
-                  </Alert>
-                ) : null
-              )}
-              <Box className="model-details-section">
-                <Typography variant="subtitle2" color="text.secondary" fontWeight={700} mb={1}>
-                  DESCRIPTION
-                </Typography>
-                <Typography sx={{ lineHeight: 1.7 }}>
-                  {selectedModel.description || 'No description provided.'}
-                </Typography>
-              </Box>
-              <Box>
-                <Typography variant="h6" fontWeight={700} mb={1.5}>
-                  Technical details
-                </Typography>
-                <Stack spacing={1}>
-                  <Detail label="Version" value={selectedModel.version} />
-                  <Detail label="Runtime" value={selectedModel.runtime} />
-                  <Detail label="Family" value={selectedModel.family} />
-                  <Detail label="Parameter size" value={selectedModel.parameter_size} />
-                  <Detail label="Format" value={selectedModel.model_format} />
-                  <Detail label="Quantization" value={selectedModel.quantization} />
-                </Stack>
-              </Box>
-              <Box>
-                <Typography variant="subtitle2" color="text.secondary" fontWeight={700} mb={1}>
-                  CAPABILITIES
-                </Typography>
-                <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-                  {(selectedModel.capabilities ?? []).map((item) => (
-                    <Chip
-                      key={item}
-                      size="small"
-                      label={item}
-                      sx={{ bgcolor: '#e3f2fd', color: '#1565c0', fontWeight: 600 }}
-                    />
+            </div>
+
+            <div className="model-details-chips">
+              <DeploymentChip model={selectedModel} size="medium" />
+              <MetaChip size="medium" label={selectedModel.provider} />
+              <MetaChip
+                size="medium"
+                label={categoryLabels[selectedModel.category] ?? selectedModel.category}
+              />
+            </div>
+
+            {user && (
+              <ConnectionChip
+                model={selectedModel}
+                status={getConnectionStatus(selectedModel, statusByModel, externalStatusByModel)}
+                detailed
+                sx={{ alignSelf: 'flex-start' }}
+              />
+            )}
+            {user && isLocalModel(selectedModel) && (
+              statusError ? (
+                <Alert severity="error">{statusError}</Alert>
+              ) : statusByModel[selectedModel.model_id] === false ? (
+                <Alert severity="warning">
+                  This model is not currently installed on the configured Ollama server.
+                </Alert>
+              ) : null
+            )}
+            {user && !isLocalModel(selectedModel)
+              && externalStatusByModel[selectedModel.model_id] === false && (
+              <Alert severity="warning">
+                There is no API configuration for this model for you or your organization yet.
+              </Alert>
+            )}
+
+            {/* Primary action. Evaluations are not implemented yet, so the click is a no-op. */}
+            <div className="model-details-actions">
+              <Button
+                variant="contained"
+                size="large"
+                startIcon={<PlayArrowRounded />}
+                onClick={() => {}}
+                aria-describedby="model-run-evaluation-note"
+                className="model-details-run-button"
+              >
+                Run evaluation
+              </Button>
+              <Typography
+                variant="caption"
+                component="p"
+                id="model-run-evaluation-note"
+                className="model-details-run-note"
+              >
+                Evaluations are coming soon.
+              </Typography>
+            </div>
+
+            <section className="model-details-section">
+              <h3 className="model-details-label">Description</h3>
+              <Typography className="model-details-description">
+                {selectedModel.description || 'No description provided.'}
+              </Typography>
+            </section>
+
+            <section className="model-details-section">
+              <h3 className="model-details-label">Technical details</h3>
+              <dl className="model-details-list">
+                <Detail label="Version" value={selectedModel.version} />
+                <Detail label="Runtime" value={selectedModel.runtime} />
+                <Detail label="Family" value={selectedModel.family} />
+                <Detail label="Country of origin" value={selectedModel.country} />
+                <Detail label="Year" value={selectedModel.year} />
+                <Detail label="Parameter size" value={selectedModel.parameter_size} />
+                <Detail label="Format" value={selectedModel.model_format} />
+                <Detail label="Quantization" value={selectedModel.quantization} />
+              </dl>
+            </section>
+
+            <section className="model-details-section">
+              <h3 className="model-details-label">Capabilities</h3>
+              {(selectedModel.capabilities ?? []).length > 0 ? (
+                <div className="model-chip-row">
+                  {selectedModel.capabilities.map((item) => (
+                    <TagChip key={item} label={item} />
                   ))}
-                </Stack>
-              </Box>
-            </Stack>
+                </div>
+              ) : (
+                <Typography variant="body2" className="muted">No capabilities listed.</Typography>
+              )}
+            </section>
           </Box>
         )}
       </Drawer>
     </Box>
+  )
+}
+
+function FilterGroup({ label, children }) {
+  return (
+    <div className="models-filter-group">
+      <p className="models-filter-label">{label}</p>
+      <Stack spacing={1.5}>{children}</Stack>
+    </div>
   )
 }
 
@@ -432,9 +605,8 @@ function FilterSelect({ label, value, options, onChange, labels = {} }) {
 function ModelCard({ model, status, showStatus, onOpen, compact = false }) {
   return (
     <Card
-      className="status-card"
+      className="model-card"
       variant="outlined"
-      sx={{ cursor: 'pointer' }}
       onClick={onOpen}
       role="button"
       tabIndex={0}
@@ -442,71 +614,58 @@ function ModelCard({ model, status, showStatus, onOpen, compact = false }) {
         if (event.key === 'Enter' || event.key === ' ') onOpen()
       }}
     >
-      <CardContent>
-        <Stack spacing={1.5}>
-          <Stack direction="row" justifyContent="space-between" spacing={1}>
-            <Box>
-              <Typography variant={compact ? 'h6' : 'h5'} fontWeight={700}>
-                {model.name}
-              </Typography>
-            </Box>
-            {showStatus && (
-              <Chip
-                size="small"
-                color={status === undefined ? 'default' : status ? 'success' : 'warning'}
-                label={status === undefined ? 'Unknown' : status ? 'Available' : 'Unavailable'}
-              />
-            )}
-          </Stack>
-          {!compact && (
-            <Typography color="text.secondary">
-              {model.description || 'No description provided.'}
+      <CardContent className="model-card-content">
+        <Box className="model-card-header">
+          <Box className="model-card-title">
+            <Typography
+              variant={compact ? 'subtitle1' : 'h6'}
+              component="span"
+              className="model-card-name"
+            >
+              {model.name}
             </Typography>
-          )}
-          <Stack direction="row" spacing={1} useFlexGap flexWrap="wrap">
-            <Chip
-              size="small"
-              label={categoryLabels[model.category] ?? model.category}
-              sx={{ bgcolor: '#ede7f6', color: '#4527a0', fontWeight: 600 }}
-            />
-            <Chip
-              size="small"
-              label={model.provider}
-              sx={{ bgcolor: '#e0f2f1', color: '#00695c', fontWeight: 600 }}
-            />
-            {model.parameter_size && (
-              <Chip
-                size="small"
-                label={model.parameter_size}
-                sx={{ bgcolor: '#fff3e0', color: '#e65100', fontWeight: 600 }}
-              />
+            {model.version && (
+              <Typography variant="body2" component="span" className="model-card-version">
+                {model.version}
+              </Typography>
             )}
-            {(model.capabilities ?? []).map((tag) => (
-              <Chip
-                key={tag}
-                size="small"
-                label={tag}
-                sx={{ bgcolor: '#e3f2fd', color: '#1565c0' }}
-              />
-            ))}
-          </Stack>
-        </Stack>
+          </Box>
+          <Box className="model-card-badges">
+            {showStatus && <ConnectionChip model={model} status={status} />}
+            <DeploymentChip model={model} />
+          </Box>
+        </Box>
+        {!compact && (
+          <Typography variant="body2" className="model-card-description">
+            {model.description || 'No description provided.'}
+          </Typography>
+        )}
+        <div className="model-chip-row model-card-meta">
+          <MetaChip label={categoryLabels[model.category] ?? model.category} />
+          <MetaChip label={model.provider} />
+          {model.parameter_size && <MetaChip label={model.parameter_size} />}
+          {(model.capabilities ?? []).map((tag) => (
+            <TagChip key={tag} label={tag} />
+          ))}
+        </div>
       </CardContent>
     </Card>
   )
 }
 
-function ModelTable({ models, statusByModel, showStatus, onOpen }) {
+function ModelTable({ models, statusByModel, externalStatusByModel, showStatus, onOpen }) {
   return (
-    <TableContainer component={Card} className="status-card">
-      <Table size="small" aria-label="AI model catalog">
+    <TableContainer className="models-table-container">
+      <Table aria-label="AI model catalog" className="models-table">
         <TableHead>
           <TableRow>
             <TableCell>Model</TableCell>
+            <TableCell>Version</TableCell>
             <TableCell>Provider</TableCell>
-            <TableCell>Management</TableCell>
             <TableCell>Category</TableCell>
-            <TableCell>Parameters</TableCell>
+            <TableCell>Country</TableCell>
+            <TableCell>Year</TableCell>
+            <TableCell>Management</TableCell>
             {showStatus && <TableCell>Connection</TableCell>}
           </TableRow>
         </TableHead>
@@ -516,66 +675,47 @@ function ModelTable({ models, statusByModel, showStatus, onOpen }) {
               key={model.model_id}
               hover
               tabIndex={0}
-              sx={{ cursor: 'pointer' }}
+              className="models-table-row"
               onClick={() => onOpen(model)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') onOpen(model)
               }}
             >
-              <TableCell>
-                <Typography fontWeight={700}>{model.name}</Typography>
+              <TableCell className="models-table-name-cell">
+                <Typography variant="body2" fontWeight={700} className="models-table-name">
+                  {model.name}
+                </Typography>
               </TableCell>
               <TableCell>
-                <Chip
-                  size="small"
-                  label={model.provider}
-                  sx={{ bgcolor: '#e0f2f1', color: '#00695c', fontWeight: 600 }}
-                />
+                <Typography
+                  variant="body2"
+                  className="models-table-muted models-table-version"
+                  title={model.version || undefined}
+                >
+                  {model.version || '—'}
+                </Typography>
               </TableCell>
               <TableCell>
-                <Chip
-                  size="small"
-                  label={model.runtime === 'OLLAMA' ? 'Ollama' : 'External'}
-                  color={model.runtime === 'OLLAMA' ? 'primary' : 'default'}
-                />
+                <Typography variant="body2" className="models-table-wrap">{model.provider}</Typography>
               </TableCell>
               <TableCell>
-                <Chip
-                  size="small"
-                  label={categoryLabels[model.category] ?? model.category}
-                  sx={{ bgcolor: '#ede7f6', color: '#4527a0', fontWeight: 600 }}
-                />
+                <MetaChip label={categoryLabels[model.category] ?? model.category} />
               </TableCell>
               <TableCell>
-                {model.parameter_size ? (
-                  <Chip
-                    size="small"
-                    label={model.parameter_size}
-                    sx={{ bgcolor: '#fff3e0', color: '#e65100', fontWeight: 600 }}
-                  />
-                ) : '—'}
+                <OptionalCell value={model.country} className="models-table-wrap" />
+              </TableCell>
+              <TableCell>
+                <OptionalCell value={model.year} className="models-nowrap models-table-numeric" />
+              </TableCell>
+              <TableCell>
+                <DeploymentChip model={model} />
               </TableCell>
               {showStatus && (
                 <TableCell>
-                  {model.runtime === 'OLLAMA' ? (
-                    <Chip
-                      size="small"
-                      color={
-                        statusByModel[model.model_id] === undefined
-                          ? 'default'
-                          : statusByModel[model.model_id]
-                            ? 'success'
-                            : 'warning'
-                      }
-                      label={
-                        statusByModel[model.model_id] === undefined
-                          ? 'Unknown'
-                          : statusByModel[model.model_id]
-                            ? 'Available'
-                            : 'Unavailable'
-                      }
-                    />
-                  ) : '—'}
+                  <ConnectionChip
+                    model={model}
+                    status={getConnectionStatus(model, statusByModel, externalStatusByModel)}
+                  />
                 </TableCell>
               )}
             </TableRow>
@@ -586,25 +726,26 @@ function ModelTable({ models, statusByModel, showStatus, onOpen }) {
   )
 }
 
+// Table cell text with a muted em dash placeholder when the value is missing.
+function OptionalCell({ value, className = '' }) {
+  const missing = value === null || value === undefined || value === ''
+  return (
+    <Typography
+      variant="body2"
+      className={`${missing ? 'models-table-muted' : ''} ${className}`.trim()}
+    >
+      {missing ? '—' : value}
+    </Typography>
+  )
+}
+
 function Detail({ label, value }) {
   if (!value) return null
   return (
-    <Box
-      sx={{
-        display: 'flex',
-        justifyContent: 'space-between',
-        gap: 2,
-        px: 1.5,
-        py: 1,
-        borderRadius: 1.5,
-        bgcolor: 'background.paper',
-      }}
-    >
-      <Typography color="text.secondary">{label}</Typography>
-      <Typography fontWeight={600} textAlign="right" sx={{ overflowWrap: 'anywhere' }}>
-        {value}
-      </Typography>
-    </Box>
+    <div className="model-detail-row">
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
   )
 }
 

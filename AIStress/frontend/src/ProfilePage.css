@@ -1,94 +1,281 @@
-.profile-container {
-  padding-top: 40px;
-  padding-bottom: 72px;
-}
+/* Profile / account settings page. Colors and spacing come from index.css tokens. */
 
 .profile-layout {
   display: grid;
   grid-template-columns: 220px minmax(0, 1fr);
-  gap: 28px;
+  gap: var(--space-7);
   align-items: start;
-}
-
-.profile-tabs {
-  position: sticky;
-  top: 24px;
-  border-right: 1px solid rgba(28, 54, 93, 0.14);
 }
 
 .profile-panel {
   min-width: 0;
 }
 
-.profile-empty-panel {
-  min-height: 180px;
-}
+/* ---------- Section navigation ---------- */
 
-.organization-options-layout {
-  display: grid;
-  grid-template-columns: 200px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
-
-.organization-option-tabs {
+.profile-nav--vertical {
   position: sticky;
-  top: 24px;
-  border-right: 1px solid rgba(28, 54, 93, 0.14);
+  top: calc(var(--header-height) + var(--space-5));
 }
 
-.organization-option-content {
-  min-width: 0;
-}
-
-.profile-member-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 0;
-  border-bottom: 1px solid rgba(28, 54, 93, 0.1);
-}
-
-.profile-member-row:last-child {
+.profile-nav--vertical.MuiTabs-root {
   border-bottom: 0;
 }
 
-@media (max-width: 700px) {
+.profile-nav--vertical .MuiTabs-indicator {
+  display: none;
+}
+
+.profile-nav--vertical .MuiTabs-list {
+  gap: 2px;
+}
+
+.profile-nav--vertical .MuiTab-root {
+  align-items: flex-start;
+  justify-content: center;
+  max-width: none;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  font-weight: 500;
+  text-align: left;
+  color: var(--color-muted);
+}
+
+.profile-nav--vertical .MuiTab-root:hover {
+  color: var(--color-text);
+}
+
+.profile-nav--vertical .MuiTab-root.Mui-selected {
+  font-weight: 700;
+  color: var(--color-text);
+  background: var(--color-surface-muted);
+}
+
+/* ---------- Panel header ---------- */
+
+.profile-panel-header .section-title {
+  margin-bottom: var(--space-1);
+}
+
+.profile-panel-header .muted {
+  max-width: 640px;
+}
+
+/* ---------- Flat bordered cards ---------- */
+
+.profile-card {
+  min-width: 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.profile-card-block {
+  padding: var(--space-5);
+}
+
+.profile-card-block + .profile-card-block {
+  border-top: 1px solid var(--color-border);
+}
+
+.profile-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.profile-card-header--solo {
+  align-items: center;
+  margin-bottom: 0;
+}
+
+.profile-card-heading {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.profile-card-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.4;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
+}
+
+.profile-card-description {
+  max-width: 640px;
+  margin: var(--space-1) 0 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+
+.profile-card-action {
+  flex-shrink: 0;
+}
+
+.profile-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-5);
+  border-top: 1px solid var(--color-border);
+  border-radius: 0 0 var(--radius) var(--radius);
+  background: var(--color-surface-muted);
+}
+
+.profile-table {
+  border-top: 1px solid var(--color-border);
+}
+
+.profile-table .MuiTableCell-root:first-of-type {
+  padding-left: var(--space-5);
+}
+
+.profile-table .MuiTableCell-root:last-of-type {
+  padding-right: var(--space-5);
+}
+
+/* ---------- Identity ---------- */
+
+.profile-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.profile-identity-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-avatar.MuiAvatar-root {
+  width: 56px;
+  height: 56px;
+  font-size: 1.375rem;
+}
+
+.profile-card-block .profile-description {
+  margin-top: var(--space-4);
+  color: var(--color-text);
+}
+
+/* ---------- Lists ---------- */
+
+.profile-list > .profile-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.profile-list > .profile-row:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.profile-list > .profile-row:last-child {
+  padding-bottom: 0;
+}
+
+.profile-row-main {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.profile-row-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.profile-row-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ---------- Misc ---------- */
+
+.profile-loading {
+  display: flex;
+  justify-content: center;
+  padding: var(--space-6) 0;
+  color: var(--color-muted);
+}
+
+.profile-empty-panel {
+  padding-block: var(--space-7);
+  text-align: center;
+}
+
+.profile-file-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.profile-file-field .MuiButton-root {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.profile-form-grid-top {
+  align-items: start;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 899.98px) {
   .profile-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
+  }
+}
+
+@media (max-width: 600px) {
+  .profile-card-block {
+    padding: var(--space-4);
   }
 
-  .profile-tabs {
-    position: static;
-    border-right: 0;
-    border-bottom: 1px solid rgba(28, 54, 93, 0.14);
+  .profile-card-footer {
+    padding: var(--space-3) var(--space-4);
   }
 
-  .organization-options-layout {
-    grid-template-columns: 140px minmax(0, 1fr);
-    gap: 12px;
+  .profile-card-footer .MuiButton-root {
+    flex: 1 1 auto;
   }
 
-  .organization-option-tabs .MuiTab-root {
-    min-width: 0;
-    padding: 10px 8px;
-    text-align: left;
+  .profile-table .MuiTableCell-root:first-of-type {
+    padding-left: var(--space-4);
   }
 
-  .profile-tabs .MuiTabs-flexContainer {
-    flex-direction: row;
+  .profile-table .MuiTableCell-root:last-of-type {
+    padding-right: var(--space-4);
   }
 
-  .profile-tabs .MuiTabs-indicator {
-    right: auto;
-    bottom: 0;
-    width: auto;
-    height: 2px;
-  }
-
-  .profile-member-row {
-    align-items: flex-start;
+  .profile-list > .profile-row {
     flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .profile-row-actions {
+    justify-content: flex-start;
   }
 }
