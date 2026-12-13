@@ -316,6 +316,33 @@ def test_user_can_discover_and_register_private_ollama_model(
     )
     assert reactivated.status_code == 200
 
+    updated = api_call(
+        "PATCH",
+        f"/api/profile/ollama/models/{result['model_id']}",
+        payload={
+            "name": "Llama display name",
+            "version": "2026.1",
+            "provider": "Meta",
+            "category": "IMAGE",
+            "country": "United States",
+            "year": 2025,
+            "parameter_size": "1B",
+            "description": "Updated local model metadata.",
+            "capabilities": ["text", "image"],
+        },
+        cookie=user_cookie,
+    )
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Llama display name"
+    assert updated.json()["version"] == "2026.1"
+    assert updated.json()["provider"] == "Meta"
+    assert updated.json()["category"] == "IMAGE"
+    assert updated.json()["country"] == "United States"
+    assert updated.json()["year"] == 2025
+    assert updated.json()["parameter_size"] == "1B"
+    assert updated.json()["description"] == "Updated local model metadata."
+    assert updated.json()["capabilities"] == ["text", "image"]
+
 
 def test_model_management_requires_admin_and_external_category_is_manual(
     db_session: Session,
@@ -487,6 +514,93 @@ def test_ollama_status_requires_login_and_reports_server_failures(
     assert offline.json()["server_available"] is False
     assert offline.json()["models"][0]["available"] is False
     assert anonymous.status_code == 401
+
+
+def test_ollama_connection_test_runs_generation_only_for_visible_models(
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cookie = create_account("connection-owner@example.com")
+    owner = db_session.scalar(
+        select(models.User).where(models.User.email == "connection-owner@example.com")
+    )
+    assert owner is not None
+    local_model = models.AIModel(
+        name="Local test model",
+        version="latest",
+        provider="llama",
+        runtime="OLLAMA",
+        runtime_model_name="llama3.2:1b",
+        ollama_base_url="http://127.0.0.1:11434",
+        ollama_user_id=owner.user_id,
+        category=models.ModelCategory.CONVERSACIONAL,
+    )
+    db_session.add(local_model)
+    db_session.commit()
+    captured_request = {}
+
+    def generate(name, prompt, *, base_url, num_predict):
+        captured_request.update(
+            name=name,
+            prompt=prompt,
+            base_url=base_url,
+            num_predict=num_predict,
+        )
+        return {"response": "OK", "done": True}
+
+    monkeypatch.setattr(main, "ollama_generate", generate)
+    response = api_call(
+        "POST",
+        f"/api/models/{local_model.model_id}/test-connection",
+        cookie=cookie,
+    )
+
+    assert response.status_code == 200
+    assert response.json()["connected"] is True
+    assert response.json()["response"] == "OK"
+    assert response.json()["duration_ms"] >= 0
+    assert captured_request == {
+        "name": "llama3.2:1b",
+        "prompt": "Reply with one short sentence confirming that you can answer messages.",
+        "base_url": "http://127.0.0.1:11434",
+        "num_predict": 32,
+    }
+
+    other_cookie = create_account("connection-other@example.com")
+    hidden = api_call(
+        "POST",
+        f"/api/models/{local_model.model_id}/test-connection",
+        cookie=other_cookie,
+    )
+    anonymous = api_call(
+        "POST",
+        f"/api/models/{local_model.model_id}/test-connection",
+    )
+    assert hidden.status_code == 404
+    assert anonymous.status_code == 401
+
+    monkeypatch.setattr(
+        main,
+        "ollama_generate",
+        lambda *args, **kwargs: (_ for _ in ()).throw(
+            main.OllamaUnavailableError("offline")
+        ),
+    )
+    unavailable = api_call(
+        "POST",
+        f"/api/models/{local_model.model_id}/test-connection",
+        cookie=cookie,
+    )
+    assert unavailable.status_code == 503
+
+    monkeypatch.setattr(main, "ollama_generate", lambda *args, **kwargs: {"response": ""})
+    empty_response = api_call(
+        "POST",
+        f"/api/models/{local_model.model_id}/test-connection",
+        cookie=cookie,
+    )
+    assert empty_response.status_code == 502
+    assert "no visible text" in empty_response.json()["detail"]
 
 
 def test_ollama_models_are_visible_but_do_not_accept_api_configurations(

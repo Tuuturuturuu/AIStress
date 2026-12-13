@@ -127,6 +127,13 @@ class OllamaDiscoveredModelOut(BaseModel):
     quantization: str | None
 
 
+class OllamaConnectionTestOut(BaseModel):
+    model_id: int
+    connected: bool
+    duration_ms: int
+    response: str
+
+
 class OllamaDiscoverRequest(BaseModel):
     base_url: str = Field(min_length=1, max_length=512)
 

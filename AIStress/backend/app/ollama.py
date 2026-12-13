@@ -57,6 +57,7 @@ def ollama_request(
     payload: dict[str, Any] | None = None,
     *,
     base_url: str,
+    timeout: float = 8,
 ) -> dict[str, Any]:
     validated_base_url = validate_ollama_base_url(base_url)
     url = f"{validated_base_url}{path}"
@@ -67,7 +68,7 @@ def ollama_request(
         data = json.dumps(payload).encode("utf-8")
     request = Request(url, data=data, headers=headers)
     try:
-        with urlopen(request, timeout=8) as response:
+        with urlopen(request, timeout=timeout) as response:
             result = json.loads(response.read())
     except (HTTPError, URLError, TimeoutError, OSError, json.JSONDecodeError) as exc:
         raise OllamaUnavailableError("Could not reach the Ollama server.") from exc
@@ -86,3 +87,24 @@ def ollama_models(*, base_url: str) -> list[dict[str, Any]]:
 
 def ollama_model_details(name: str, *, base_url: str) -> dict[str, Any]:
     return ollama_request("/api/show", {"model": name}, base_url=base_url)
+
+
+def ollama_generate(
+    name: str,
+    prompt: str,
+    *,
+    base_url: str,
+    num_predict: int = 8,
+) -> dict[str, Any]:
+    return ollama_request(
+        "/api/generate",
+        {
+            "model": name,
+            "prompt": prompt,
+            "stream": False,
+            "think": False,
+            "options": {"num_predict": num_predict, "temperature": 0},
+        },
+        base_url=base_url,
+        timeout=120,
+    )

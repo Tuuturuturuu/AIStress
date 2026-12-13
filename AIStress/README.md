@@ -20,7 +20,7 @@ PostgreSQL queda disponible en el puerto `5432`. Las credenciales de Compose son
 
 ### Visualizar la base de datos con pgAdmin
 
-Abre `http://localhost:5050` e inicia sesión con `admin@aistress.com` y `admin_dev`. En pgAdmin, registra un servidor con estos valores:
+Abre `http://localhost:5051` e inicia sesión con `admin@aistress.com` y `admin_dev`. En pgAdmin, registra un servidor con estos valores:
 
 - **Name:** AIStress local
 - **Host name/address:** `db`

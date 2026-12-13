@@ -1,6 +1,7 @@
 import hmac
 import logging
 import os
+import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
@@ -44,6 +45,7 @@ from app.database import Base, engine, get_db, install_database_constraints
 from app.credentials import encrypt_credentials
 from app.ollama import (
     OllamaUnavailableError,
+    ollama_generate,
     ollama_model_details,
     ollama_models,
     validate_ollama_base_url,
@@ -64,6 +66,7 @@ from app.schemas import (
     LoginRequest,
     ModelCatalogOut,
     ModelUpdate,
+    OllamaConnectionTestOut,
     OllamaDiscoverRequest,
     OllamaDiscoveredModelOut,
     OllamaModelRegistration,
@@ -467,6 +470,70 @@ def read_active_model(
     ):
         raise HTTPException(status_code=404, detail="Active model was not found.")
     return model_catalog_item(item)
+
+
+@app.post(
+    "/api/models/{model_id}/test-connection",
+    response_model=OllamaConnectionTestOut,
+    tags=["models"],
+)
+def test_ollama_model_connection(
+    model_id: int,
+    user: models.User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> OllamaConnectionTestOut:
+    owner_user_id, owner_organization_id = api_configuration_owner(
+        user, can_edit=False
+    )
+    owner_filter = (
+        models.AIModel.ollama_org_id == owner_organization_id
+        if owner_organization_id is not None
+        else models.AIModel.ollama_user_id == owner_user_id
+    )
+    item = db.scalar(
+        select(models.AIModel).where(
+            models.AIModel.model_id == model_id,
+            models.AIModel.runtime == "OLLAMA",
+            models.AIModel.is_active.is_(True),
+            owner_filter,
+        )
+    )
+    if item is None:
+        raise HTTPException(status_code=404, detail="Active Ollama model was not found.")
+    if not item.ollama_base_url or not item.runtime_model_name:
+        raise HTTPException(
+            status_code=409, detail="The Ollama model connection is not configured."
+        )
+
+    started_at = time.perf_counter()
+    try:
+        result = ollama_generate(
+            item.runtime_model_name,
+            "Reply with one short sentence confirming that you can answer messages.",
+            base_url=item.ollama_base_url,
+            num_predict=32,
+        )
+    except OllamaUnavailableError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Ollama could not complete a generation request for this model.",
+        ) from exc
+
+    response_text = result.get("response")
+    if not isinstance(response_text, str) or not response_text.strip():
+        raise HTTPException(
+            status_code=502,
+            detail=(
+                "Ollama reached the model but returned no visible text. "
+                "The model may not support visible text generation with this request."
+            ),
+        )
+    return OllamaConnectionTestOut(
+        model_id=item.model_id,
+        connected=True,
+        duration_ms=round((time.perf_counter() - started_at) * 1000),
+        response=response_text.strip()[:500],
+    )
 
 
 @app.get("/api/models/status/ollama", tags=["models"])
@@ -992,13 +1059,11 @@ def update_profile_ollama_model(
         raise HTTPException(status_code=404, detail="Ollama model was not found.")
 
     changes = payload.model_dump(exclude_unset=True)
-    # Country/year metadata only applies to admin-managed external models.
-    changes.pop("country", None)
-    changes.pop("year", None)
     if "category" in changes:
-        raise HTTPException(
-            status_code=409, detail="Ollama model categories are derived from capabilities."
-        )
+        try:
+            changes["category"] = models.ModelCategory(changes["category"])
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="Invalid model category.") from exc
     if changes.get("is_active") is True:
         try:
             installed_names = {

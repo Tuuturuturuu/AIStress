@@ -10,7 +10,10 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControl,
+  InputLabel,
   MenuItem,
+  Select,
   Stack,
   Tab,
   Tabs,
@@ -37,6 +40,24 @@ const profileTabs = [
   'API configurations',
   'Accessibility',
   'Privacy data',
+]
+
+const ollamaModelCategories = [
+  'AUDIO',
+  'VIDEO',
+  'IMAGE',
+  'CONVERSACIONAL',
+  'OPEN_SOURCE',
+  'ESPECIALIZADO_EN_RAZONAMIENTO',
+]
+const ollamaModelCapabilities = [
+  'text',
+  'image',
+  'audio',
+  'video',
+  'tools',
+  'embeddings',
+  'reasoning',
 ]
 
 function ProfilePage() {
@@ -1010,7 +1031,7 @@ function APIConfigurationsPanel({ user }) {
   const [discoveredOllamaModels, setDiscoveredOllamaModels] = useState([])
   const [discoveryOpen, setDiscoveryOpen] = useState(false)
   const [ollamaEditModel, setOllamaEditModel] = useState(null)
-  const [ollamaEditForm, setOllamaEditForm] = useState({ name: '', description: '' })
+  const [ollamaEditForm, setOllamaEditForm] = useState(emptyOllamaModelForm())
   const [activeConfigurationTab, setActiveConfigurationTab] = useState(0)
 
   const loadConfigurations = useCallback(async () => {
@@ -1131,7 +1152,14 @@ function APIConfigurationsPanel({ user }) {
     setOllamaEditModel(model)
     setOllamaEditForm({
       name: model.name,
+      version: model.version ?? '',
+      provider: model.provider ?? '',
+      category: model.category ?? 'CONVERSACIONAL',
+      country: model.country ?? '',
+      year: model.year == null ? '' : String(model.year),
+      parameter_size: model.parameter_size ?? '',
       description: model.description ?? '',
+      capabilities: model.capabilities ?? [],
     })
   }
 
@@ -1143,7 +1171,12 @@ function APIConfigurationsPanel({ user }) {
     try {
       await request(`/api/profile/ollama/models/${ollamaEditModel.model_id}`, {
         method: 'PATCH',
-        body: JSON.stringify(ollamaEditForm),
+        body: JSON.stringify({
+          ...ollamaEditForm,
+          country: ollamaEditForm.country.trim() || null,
+          year: ollamaEditForm.year === '' ? null : Number(ollamaEditForm.year),
+          parameter_size: ollamaEditForm.parameter_size.trim() || null,
+        }),
       })
       setOllamaEditModel(null)
       await loadConfigurations()
@@ -1355,7 +1388,7 @@ function APIConfigurationsPanel({ user }) {
                         >
                           {unconfiguredExternalModels.map((model) => (
                             <MenuItem key={model.model_id} value={String(model.model_id)}>
-                              {model.provider} — {model.name}
+                              {model.name} {model.version} -- {model.provider}
                             </MenuItem>
                           ))}
                         </TextField>
@@ -1650,6 +1683,74 @@ function APIConfigurationsPanel({ user }) {
                 fullWidth
               />
               <TextField
+                label="Version"
+                value={ollamaEditForm.version}
+                onChange={(event) => setOllamaEditForm({
+                  ...ollamaEditForm,
+                  version: event.target.value,
+                })}
+                required
+                fullWidth
+              />
+              <TextField
+                label="Provider"
+                value={ollamaEditForm.provider}
+                onChange={(event) => setOllamaEditForm({
+                  ...ollamaEditForm,
+                  provider: event.target.value,
+                })}
+                required
+                fullWidth
+              />
+              <TextField
+                select
+                label="Category"
+                value={ollamaEditForm.category}
+                onChange={(event) => setOllamaEditForm({
+                  ...ollamaEditForm,
+                  category: event.target.value,
+                })}
+                required
+                fullWidth
+              >
+                {ollamaModelCategories.map((category) => (
+                  <MenuItem key={category} value={category}>{category}</MenuItem>
+                ))}
+              </TextField>
+              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
+                <TextField
+                  label="Country of origin (optional)"
+                  value={ollamaEditForm.country}
+                  onChange={(event) => setOllamaEditForm({
+                    ...ollamaEditForm,
+                    country: event.target.value,
+                  })}
+                  inputProps={{ maxLength: 120 }}
+                  fullWidth
+                />
+                <TextField
+                  label="Year (optional)"
+                  type="number"
+                  value={ollamaEditForm.year}
+                  onChange={(event) => setOllamaEditForm({
+                    ...ollamaEditForm,
+                    year: event.target.value,
+                  })}
+                  inputProps={{ min: 1950, max: new Date().getFullYear() + 1, step: 1 }}
+                  fullWidth
+                />
+              </Stack>
+              <TextField
+                label="Parameter size (optional)"
+                value={ollamaEditForm.parameter_size}
+                onChange={(event) => setOllamaEditForm({
+                  ...ollamaEditForm,
+                  parameter_size: event.target.value,
+                })}
+                inputProps={{ maxLength: 80 }}
+                fullWidth
+              />
+              <TextField
                 label="Description"
                 value={ollamaEditForm.description}
                 onChange={(event) => setOllamaEditForm({
@@ -1661,6 +1762,24 @@ function APIConfigurationsPanel({ user }) {
                 inputProps={{ maxLength: 2000 }}
                 fullWidth
               />
+              <FormControl fullWidth>
+                <InputLabel id="ollama-model-capabilities-label">Capabilities</InputLabel>
+                <Select
+                  labelId="ollama-model-capabilities-label"
+                  multiple
+                  label="Capabilities"
+                  value={ollamaEditForm.capabilities}
+                  onChange={(event) => setOllamaEditForm({
+                    ...ollamaEditForm,
+                    capabilities: event.target.value,
+                  })}
+                  renderValue={(selected) => selected.join(', ')}
+                >
+                  {ollamaModelCapabilities.map((capability) => (
+                    <MenuItem key={capability} value={capability}>{capability}</MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
             </Stack>
           </DialogContent>
           <DialogActions>
@@ -1682,6 +1801,20 @@ function requestStatusLabel(status) {
   if (status === 'REJECTED') return 'Rejected'
   if (status === 'CANCELLED') return 'Cancelled after joining another organization'
   return 'Pending'
+}
+
+function emptyOllamaModelForm() {
+  return {
+    name: '',
+    version: '',
+    provider: '',
+    category: 'CONVERSACIONAL',
+    country: '',
+    year: '',
+    parameter_size: '',
+    description: '',
+    capabilities: [],
+  }
 }
 
 function PanelHeader({ title, description }) {

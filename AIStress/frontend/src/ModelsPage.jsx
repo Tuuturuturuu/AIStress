@@ -158,6 +158,14 @@ function ModelsPage() {
   const [view, setView] = useState(1)
   const [selectedModel, setSelectedModel] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
+  const [testingConnection, setTestingConnection] = useState(false)
+  const [connectionTestResult, setConnectionTestResult] = useState(null)
+  const [connectionTestError, setConnectionTestError] = useState('')
+
+  useEffect(() => {
+    setConnectionTestResult(null)
+    setConnectionTestError('')
+  }, [selectedModel?.model_id])
 
   const query = useMemo(() => {
     const params = new URLSearchParams()
@@ -210,6 +218,24 @@ function ModelsPage() {
       setExternalStatusByModel({})
     }
   }, [])
+
+  const testConnection = async () => {
+    if (!selectedModel) return
+    setTestingConnection(true)
+    setConnectionTestResult(null)
+    setConnectionTestError('')
+    try {
+      const result = await request(
+        `/api/models/${selectedModel.model_id}/test-connection`,
+        { method: 'POST' },
+      )
+      setConnectionTestResult(result)
+    } catch (cause) {
+      setConnectionTestError(cause.message)
+    } finally {
+      setTestingConnection(false)
+    }
+  }
 
   const refreshStatus = useCallback(async () => {
     if (!user || authLoading) return
@@ -513,18 +539,30 @@ function ModelsPage() {
               </Alert>
             )}
 
-            {/* Primary action. Evaluations are not implemented yet, so the click is a no-op. */}
+            {/* Evaluation is not implemented yet, so its click is intentionally a no-op. */}
             <div className="model-details-actions">
-              <Button
-                variant="contained"
-                size="large"
-                startIcon={<PlayArrowRounded />}
-                onClick={() => {}}
-                aria-describedby="model-run-evaluation-note"
-                className="model-details-run-button"
-              >
-                Run evaluation
-              </Button>
+              <div className="model-details-action-buttons">
+                <Button
+                  variant="contained"
+                  size="large"
+                  startIcon={<PlayArrowRounded />}
+                  onClick={() => {}}
+                  aria-describedby="model-run-evaluation-note"
+                  className="model-details-run-button"
+                >
+                  Run evaluation
+                </Button>
+                <Button
+                  variant="outlined"
+                  size="large"
+                  startIcon={<PlayArrowRounded />}
+                  onClick={testConnection}
+                  disabled={!user || !isLocalModel(selectedModel) || testingConnection}
+                  aria-busy={testingConnection}
+                >
+                  {testingConnection ? 'Testing connection…' : 'Test Connection'}
+                </Button>
+              </div>
               <Typography
                 variant="caption"
                 component="p"
@@ -533,6 +571,29 @@ function ModelsPage() {
               >
                 Evaluations are coming soon.
               </Typography>
+              {!isLocalModel(selectedModel) && (
+                <Typography variant="caption" component="p" className="model-details-run-note">
+                  Connection testing for external models is not available yet.
+                </Typography>
+              )}
+              {isLocalModel(selectedModel) && !user && (
+                <Typography variant="caption" component="p" className="model-details-run-note">
+                  Sign in to test this model.
+                </Typography>
+              )}
+              {connectionTestError && (
+                <Alert severity="error">{connectionTestError}</Alert>
+              )}
+              {connectionTestResult?.model_id === selectedModel.model_id && (
+                <Alert severity="success">
+                  <Typography fontWeight={700}>
+                    The model responded in {connectionTestResult.duration_ms} ms.
+                  </Typography>
+                  <Typography variant="body2" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+                    {connectionTestResult.response}
+                  </Typography>
+                </Alert>
+              )}
             </div>
 
             <section className="model-details-section">
