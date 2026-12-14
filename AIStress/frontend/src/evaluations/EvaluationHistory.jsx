@@ -22,6 +22,7 @@ import HistoryRounded from '@mui/icons-material/HistoryRounded'
 import { Link as RouterLink } from 'react-router-dom'
 import { request } from '../api.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
+import ExportMenu from './ExportMenu.jsx'
 import { notifyEvaluationsChanged } from './evaluationEvents.js'
 import StatusChip from './StatusChip.jsx'
 import WorkerOfflineAlert from './WorkerOfflineAlert.jsx'
@@ -229,7 +230,7 @@ function EvaluationHistory({ onStartEvaluation }) {
                       )}
                     </TableCell>
                     <TableCell align="right">
-                      <Stack direction="row" spacing={1} justifyContent="flex-end">
+                      <Stack direction="row" spacing={1} justifyContent="flex-end" alignItems="center">
                         {hasViewableResults(batch) && (
                           <Button
                             size="small"
@@ -250,6 +251,7 @@ function EvaluationHistory({ onStartEvaluation }) {
                         >
                           Open
                         </Button>
+                        <ExportMenu batch={batch} compact />
                         {active ? (
                           <Button
                             size="small"

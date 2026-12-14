@@ -68,14 +68,12 @@ def validate_params(values: dict | None) -> dict:
     return cleaned
 
 
-def resolve_params(
-    definition_defaults: dict | None,
-    admin_overrides: dict | None,
-    run_overrides: dict | None = None,
-) -> dict:
-    """Merge built-in defaults < test defaults < admin overrides < run overrides."""
+def resolve_params(definition_defaults: dict | None, admin_overrides: dict | None) -> dict:
+    """Merge built-in defaults < test defaults (test.json) < admin overrides.
+
+    There is no per-run layer (DEC-23): only the admin edits a test's defaults.
+    """
     resolved = dict(DEFAULT_PARAMS)
     resolved.update(validate_params(definition_defaults))
     resolved.update(validate_params(admin_overrides))
-    resolved.update(validate_params(run_overrides))
     return resolved

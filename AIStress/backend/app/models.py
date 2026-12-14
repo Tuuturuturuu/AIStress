@@ -19,8 +19,10 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -74,6 +76,13 @@ class ResultOutcome(str, Enum):
     INCORRECTA = "INCORRECTA"
     ABSTENCION = "ABSTENCION"
     FORMATO_INVALIDO = "FORMATO_INVALIDO"
+
+
+class AnalysisStatus(str, Enum):
+    PENDIENTE = "PENDIENTE"
+    EN_CALCULO = "EN_CALCULO"
+    TERMINADO = "TERMINADO"
+    ERROR = "ERROR"
 
 
 class OrganizationRequestStatus(str, Enum):
@@ -461,6 +470,18 @@ class Evaluation(Base):
     logs: Mapped[list["EvaluationLog"]] = relationship(
         back_populates="evaluation", passive_deletes=True
     )
+    analyses: Mapped[list["Analysis"]] = relationship(
+        back_populates="evaluation", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+    @property
+    def is_synthetic(self) -> bool:
+        """True for runs written by ``app.analysis.synthetic`` (never by a real model).
+
+        The marker is ``config_snapshot["synthetic"]``; those runs also use a hidden
+        model with runtime ``"SYNTHETIC"``, which is what SQL filters should join on.
+        """
+        return bool((self.config_snapshot or {}).get("synthetic"))
 
 
 class Execution(Base):
@@ -584,3 +605,167 @@ class WorkerStatus(Base):
         DateTime(timezone=True), nullable=True
     )
     current_eval_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+# --------------------------------------------------------------------------- analyses (M5)
+# Mirrors migrations/009_analysis.sql exactly: create_all() may create these tables
+# before the migration runs, and both paths must give the same schema.
+
+
+class Analysis(Base):
+    __tablename__ = "analyses"
+    __table_args__ = (
+        CheckConstraint(
+            "triggered_by IN ('AUTO','MANUAL','UPGRADE','SYNTHETIC')",
+            name="ck_analyses_triggered_by",
+        ),
+        Index(
+            "uq_analyses_current",
+            "eval_id",
+            unique=True,
+            postgresql_where=text("is_current"),
+            sqlite_where=text("is_current"),
+        ),
+    )
+
+    analysis_id: Mapped[int] = mapped_column(primary_key=True)
+    eval_id: Mapped[int] = mapped_column(
+        ForeignKey("evaluations.eval_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    batch_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    status: Mapped[AnalysisStatus] = mapped_column(
+        SQLAlchemyEnum(
+            AnalysisStatus,
+            native_enum=False,
+            create_constraint=True,
+            length=12,
+            name="analysis_status",
+        ),
+        default=AnalysisStatus.PENDIENTE,
+        server_default=AnalysisStatus.PENDIENTE.value,
+        nullable=False,
+    )
+    triggered_by: Mapped[str] = mapped_column(
+        String(12), default="AUTO", server_default="AUTO", nullable=False
+    )
+    suite_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    schema_version: Mapped[str] = mapped_column(String(8), nullable=False)
+    analyzer_versions: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default="{}", nullable=False
+    )
+    input_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    bootstrap_resamples: Mapped[int] = mapped_column(
+        Integer, default=1000, server_default=text("1000"), nullable=False
+    )
+    is_current: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
+    is_partial: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    is_synthetic: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=false(), nullable=False
+    )
+    document: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default="{}", nullable=False
+    )
+    summary: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default="{}", nullable=False
+    )
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    duration_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    evaluation: Mapped[Evaluation] = relationship(back_populates="analyses")
+    metrics: Mapped[list["AnalysisMetric"]] = relationship(
+        back_populates="analysis", cascade="all, delete-orphan", passive_deletes=True
+    )
+
+
+class AnalysisMetric(Base):
+    __tablename__ = "analysis_metrics"
+    __table_args__ = (
+        UniqueConstraint(
+            "analysis_id", "test_key", "metric_id", "breakdown_key",
+            name="uq_analysis_metrics_key",
+        ),
+        Index("ix_analysis_metrics_metric", "metric_id"),
+    )
+
+    metric_row_id: Mapped[int] = mapped_column(primary_key=True)
+    analysis_id: Mapped[int] = mapped_column(
+        ForeignKey("analyses.analysis_id", ondelete="CASCADE"), nullable=False
+    )
+    test_key: Mapped[str] = mapped_column(String(32), nullable=False)  # test key, XCUT or DIM
+    dimension_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    metric_id: Mapped[str] = mapped_column(String(80), nullable=False)
+    breakdown_key: Mapped[str] = mapped_column(
+        String(255), default="", server_default="", nullable=False
+    )
+    breakdown: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default="{}", nullable=False
+    )
+    value: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ci_low: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ci_high: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ci_method: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    n: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    unit: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    direction: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    status: Mapped[str] = mapped_column(
+        String(20), default="ok", server_default="ok", nullable=False
+    )
+
+    analysis: Mapped[Analysis] = relationship(back_populates="metrics")
+
+
+class BatchAnalysis(Base):
+    __tablename__ = "batch_analyses"
+    __table_args__ = (
+        Index(
+            "uq_batch_analyses_current",
+            "batch_id",
+            unique=True,
+            postgresql_where=text("is_current"),
+            sqlite_where=text("is_current"),
+        ),
+    )
+
+    batch_analysis_id: Mapped[int] = mapped_column(primary_key=True)
+    batch_id: Mapped[str] = mapped_column(String(36), nullable=False, index=True)
+    status: Mapped[AnalysisStatus] = mapped_column(
+        SQLAlchemyEnum(
+            AnalysisStatus,
+            native_enum=False,
+            create_constraint=True,
+            length=12,
+            name="batch_analysis_status",
+        ),
+        default=AnalysisStatus.PENDIENTE,
+        server_default=AnalysisStatus.PENDIENTE.value,
+        nullable=False,
+    )
+    suite_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    analysis_ids: Mapped[list[int]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
+    input_fingerprint: Mapped[str] = mapped_column(String(64), nullable=False)
+    is_current: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default=true(), nullable=False
+    )
+    document: Mapped[dict[str, Any]] = mapped_column(
+        JSON, default=dict, server_default="{}", nullable=False
+    )
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+    finished_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )

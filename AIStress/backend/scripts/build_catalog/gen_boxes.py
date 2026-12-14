@@ -4,6 +4,11 @@ Seven boxes hold common objects. The description gives the initial contents and 
 0-6 operations (move / remove / put). The question asks what one box contains at the end.
 Target: list of objects in the box (["nothing"] if empty). 200 items stratified by the
 number of operations. Original data from Kim & Schuster is NOT used.
+
+Metadata for the analysis (contract G4): ``initial_contents`` is the queried box's
+initial contents in the same normalized form as the target (object names, ["nothing"]
+if it started empty) and ``changed`` tells whether its final contents differ from
+them as a set (an object moved out and back in leaves the box unchanged).
 """
 
 from __future__ import annotations
@@ -94,6 +99,7 @@ def main() -> None:
             if ops:
                 description += " " + " ".join(ops)
             target = list(final[box]) or ["nothing"]
+            initial_contents = list(initial[box]) or ["nothing"]
             rows.append(
                 {
                     "id": f"mem02-ops{num_ops}-{k:03d}",
@@ -112,6 +118,8 @@ def main() -> None:
                         "box": box,
                         "box_empty": not final[box],
                         "initial_size": len(initial[box]),
+                        "initial_contents": initial_contents,
+                        "changed": sorted(final[box]) != sorted(initial[box]),
                     },
                 }
             )

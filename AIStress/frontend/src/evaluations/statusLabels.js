@@ -67,12 +67,16 @@ export function isActiveStatus(status) {
 
 export const TERMINAL_STATUSES = ['TERMINADA', 'FALLIDA', 'CANCELADA']
 
+// True once every model of the batch has finished, failed or been cancelled.
+export function isStoppedBatch(batch) {
+  const runs = batch?.evaluations ?? batch?.models ?? []
+  return runs.length > 0 && runs.every((run) => TERMINAL_STATUSES.includes(run.status))
+}
+
 // Results can be viewed once every model of the batch has stopped and at least one finished.
 export function hasViewableResults(batch) {
   const runs = batch?.evaluations ?? batch?.models ?? []
-  if (runs.length === 0) return false
-  return runs.every((run) => TERMINAL_STATUSES.includes(run.status))
-    && runs.some((run) => run.status === 'TERMINADA')
+  return isStoppedBatch(batch) && runs.some((run) => run.status === 'TERMINADA')
 }
 
 export const modeLabels = {

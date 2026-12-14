@@ -31,6 +31,7 @@ import { Link as RouterLink, useParams } from 'react-router-dom'
 import AppHeader from '../AppHeader.jsx'
 import { request } from '../api.js'
 import ConfirmDialog from './ConfirmDialog.jsx'
+import ExportMenu from './ExportMenu.jsx'
 import { notifyEvaluationsChanged } from './evaluationEvents.js'
 import StatusChip from './StatusChip.jsx'
 import WorkerOfflineAlert from './WorkerOfflineAlert.jsx'
@@ -231,6 +232,7 @@ function BatchRunPage() {
                     View results
                   </Button>
                 )}
+                <ExportMenu batch={batch} />
                 {active && (
                   <Button
                     variant="outlined"

@@ -51,3 +51,35 @@ export function adminRequest(path, adminKey, options = {}) {
     },
   })
 }
+
+// File name from a Content-Disposition header (`attachment; filename="name.ext"`).
+function dispositionFilename(header) {
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header ?? '')
+  if (!match) return ''
+  try {
+    return decodeURIComponent(match[1])
+  } catch {
+    return match[1]
+  }
+}
+
+// Download a file from an authenticated endpoint: the session cookie is sent as in
+// request(), the body is saved as a blob and the browser's download is triggered.
+export async function downloadFile(path, fallbackName = 'download') {
+  const response = await fetch(`${API_URL}${path}`, { credentials: 'include' })
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}))
+    throw new ApiError(errorDetail(data.detail), response.status)
+  }
+  const blob = await response.blob()
+  const filename = dispositionFilename(response.headers.get('Content-Disposition')) || fallbackName
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return filename
+}

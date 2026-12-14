@@ -15,6 +15,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.json_schema import SkipJsonSchema
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.orm import Session, selectinload
 
@@ -34,6 +35,9 @@ router = APIRouter(tags=["evaluations"])
 MAX_MODELS = 4
 MAX_TESTS = 60
 MAX_EXECUTIONS = 5000
+PER_RUN_PARAMS_REJECTED = (
+    "Per-run parameters are not supported; test defaults are set by an administrator."
+)
 WORKER_ALIVE_SECONDS = 30
 NOT_FOUND = "Evaluation was not found."
 
@@ -51,7 +55,10 @@ class EvaluationRequest(BaseModel):
     mode: Literal["quick", "full"] = "quick"
     model_ids: list[int] = Field(min_length=1, max_length=MAX_MODELS)
     test_ids: list[int] = Field(min_length=1, max_length=MAX_TESTS)
-    params: dict[str, dict[str, Any]] | None = None
+    # DEC-23: generation parameters come only from the test (test.json) and the
+    # admin's overrides. The field is kept out of the schema solely so that a
+    # client still sending it gets a clear 422 (see ``build_plan``).
+    params: SkipJsonSchema[Any] = None
 
     @field_validator("name")
     @classmethod
@@ -326,24 +333,6 @@ def _load_tests(db: Session, test_ids: list[int]) -> list[models.TestCase]:
     )
 
 
-def _run_overrides(payload: EvaluationRequest) -> dict[int, dict[str, Any]]:
-    overrides: dict[int, dict[str, Any]] = {}
-    for raw_key, values in (payload.params or {}).items():
-        try:
-            test_id = int(raw_key)
-        except (TypeError, ValueError) as exc:
-            raise HTTPException(
-                status_code=422, detail="Parameter overrides must be keyed by test id."
-            ) from exc
-        if test_id not in payload.test_ids:
-            raise HTTPException(
-                status_code=422,
-                detail="Parameters were given for a test that is not selected.",
-            )
-        overrides[test_id] = values
-    return overrides
-
-
 # --------------------------------------------------------------------------- comparison rules
 #
 # DEC-04: models compared together (one batch) must share the same quantization.
@@ -471,18 +460,16 @@ def enforce_comparison_rules(
 
 
 def build_plan(db: Session, user: models.User, payload: EvaluationRequest) -> Plan:
+    # DEC-23: per-test defaults are edited only by the admin; a run cannot override them.
+    if "params" in payload.model_fields_set:
+        raise HTTPException(status_code=422, detail=PER_RUN_PARAMS_REJECTED)
     selected_models = _load_models(db, user, payload.model_ids)
     tests = _load_tests(db, payload.test_ids)
-    overrides = _run_overrides(payload)
     plan = Plan(mode=payload.mode, models=selected_models, tests=[])
     for test in tests:
         definition = test.definition or {}
         try:
-            params = resolve_params(
-                definition.get("default_params"),
-                test.param_overrides,
-                overrides.get(test.test_id),
-            )
+            params = resolve_params(definition.get("default_params"), test.param_overrides)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail=f"{test.key}: {exc}") from exc
         wanted = definition.get("quick_items" if payload.mode == "quick" else "full_items")

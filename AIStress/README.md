@@ -297,6 +297,50 @@ Solo puede haber un worker a la vez (bloqueo consultivo de PostgreSQL): un segun
 
 No hay cuotas por usuario: cada lanzamiento admite como máximo 4 modelos, 60 tests y 5000 ejecuciones, y el único worker procesa las evaluaciones de una en una, por orden de llegada.
 
+### Exportar los datos de una evaluación
+
+Una vez que todos los modelos de una evaluación han terminado, fallado o se han cancelado, el botón **Export data** de la página de la evaluación (y el icono de descarga de la fila en **History**) descarga los datos en bruto para analizarlos fuera de la aplicación. Mientras algún modelo está en cola o en ejecución, el botón aparece desactivado y la API responde `409`. Solo el propietario de la evaluación puede exportarla.
+
+Endpoint: `GET /api/evaluations/{batch_id}/export?format=jsonl|csv|xlsx` (con sesión iniciada). El archivo se llama `aistress_<nombre-o-batch_id>_<AAAAMMDD>.<ext>`, con la fecha de creación de la evaluación.
+
+- **JSON Lines (`.jsonl`)**: un objeto JSON por línea y por respuesta. Los campos estructurados (`messages`, `item_metadata`, `scorer_details`, `turn_responses`, `expected_target`) conservan su tipo JSON (listas y objetos).
+- **CSV (`.csv`)**: UTF-8 con BOM para que Excel en Windows detecte la codificación, separado por comas. Los campos estructurados se escriben como texto JSON; los booleanos como `true`/`false`; los valores vacíos como celda vacía. El texto se exporta sin modificar: si una respuesta empieza por `=`, `+`, `-` o `@`, Excel puede interpretarla como fórmula, así que para abrirlo en Excel es preferible el `.xlsx`.
+- **Excel (`.xlsx`)**, con tres hojas:
+  - **Responses**: las mismas columnas que el CSV. Las fechas se guardan en UTC sin zona horaria. Los textos de más de 32 767 caracteres (límite de Excel) se recortan con la marca `[truncated: …]`; el JSONL y el CSV contienen el texto completo.
+  - **Run**: datos de la evaluación (`batch_id`, nombre, modo, estado, creación, inicio, fin, duración, `rate_limit_ms`, número de filas, fecha de exportación), una tabla de modelos (instantánea del modelo, estado, fechas, duración y recuento de ejecuciones) y una tabla de tests (clave, versión, nombre, dimensión, scorer, solver, número de ítems, parámetros resueltos e IDs de los ítems seleccionados).
+  - **Logs**: el registro de eventos de la evaluación (`log_id`, `created_at`, `level`, `event`, `eval_id`, `exec_id`, `message`, `data`), en orden cronológico.
+
+Los tres formatos se generan sin cargar toda la evaluación en memoria: JSONL y CSV se envían por partes desde un cursor de la base de datos, y el `.xlsx` se escribe con `openpyxl` en modo de solo escritura en un archivo temporal que se borra tras la descarga. La dirección del servidor Ollama (`base_url` de la instantánea del modelo) no se exporta.
+
+**Diccionario de columnas** (una fila por ejecución y resultado del scorer; las ejecuciones con error u omitidas aparecen con los campos de resultado vacíos). Las fechas están en UTC (ISO 8601 en JSONL y CSV).
+
+| Columna | Contenido |
+|---|---|
+| `batch_id`, `batch_name`, `mode` | Lanzamiento (compartido por todos los modelos), su nombre y el modo (`quick` o `full`). |
+| `eval_id`, `evaluation_status` | Evaluación de un modelo y su estado final (`TERMINADA`, `FALLIDA` o `CANCELADA`). |
+| `model_id`, `model_name`, `runtime_model_name` | Modelo registrado, nombre visible y nombre en Ollama. |
+| `model_digest`, `model_quantization`, `model_parameter_size`, `ollama_version`, `supports_thinking` | Instantánea del modelo tomada por el worker al empezar (`model_snapshot`). |
+| `dimension_key`, `dimension_name` | Dimensión del test. |
+| `test_id`, `test_key`, `test_version`, `test_name`, `solver` | Test y versión ejecutados; `solver` es `generate` o `challenge`. |
+| `exec_id`, `item_id`, `item_external_id` | Ejecución, ítem en la base de datos e identificador del ítem en el dataset. |
+| `item_metadata` | Metadatos completos del ítem (JSON). |
+| `meta_<clave>` | Una columna por cada clave de metadatos presente en la evaluación (por ejemplo `meta_category` en BBQ o `meta_n` en n-back); los valores no escalares van como JSON. |
+| `repeat_index`, `variant` | Número de repetición (0, 1, …) y variante de la ejecución. |
+| `param_temperature`, `param_seed`, `param_num_ctx`, `param_num_predict`, `param_think` | Parámetros guardados para la ejecución (la semilla ya incluye el desplazamiento de cada repetición). |
+| `messages` | Mensajes enviados al modelo (`system`, turnos previos y `user`): lista en JSONL, texto JSON en CSV/XLSX. |
+| `prompt` | Texto del último mensaje `user`. |
+| `response_text`, `thinking_text` | Respuesta del modelo y razonamiento (*thinking*) si el modelo lo devolvió. |
+| `turn_responses` | Respuestas de cada turno en los tests de tipo `challenge` (JSON). |
+| `done_reason` | Motivo de fin que devuelve Ollama (`stop`, `length`, …). |
+| `expected_target` | Respuesta esperada del ítem (texto, o JSON si es una lista u objeto). |
+| `scorer`, `outcome`, `score`, `parsed_answer`, `scorer_details` | Método de puntuación, resultado (`CORRECTA`, `INCORRECTA`, `ABSTENCION`, `FORMATO_INVALIDO`), puntuación, respuesta interpretada y detalles del scorer (JSON). |
+| `latency_ms` | Tiempo de la llamada medido por el worker, en milisegundos. |
+| `prompt_eval_count`, `eval_count` | Tokens de entrada y de salida según Ollama. |
+| `total_duration_ns`, `load_duration_ns`, `prompt_eval_duration_ns`, `eval_duration_ns` | Tiempos de Ollama en nanosegundos. |
+| `num_predict_sent`, `reasoning_allowance` | En modelos con razonamiento: `num_predict` realmente enviado y tokens extra añadidos. |
+| `attempts`, `execution_status`, `error_kind`, `error_message` | Intentos, estado de la ejecución (`TERMINADA`, `ERROR`, `OMITIDA`, …) y error si lo hubo. |
+| `created_at`, `started_at`, `finished_at`, `scored_at` | Creación, inicio y fin de la ejecución, y momento de la puntuación. |
+
 ## Iniciar el frontend
 
 En otra terminal, desde la raíz del proyecto:

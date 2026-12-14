@@ -63,6 +63,7 @@ from app.ollama import (
 from app.passwords import hash_password, verify_password
 from app.routers import catalog as catalog_router
 from app.routers import evaluations as evaluations_router
+from app.routers import exports as exports_router
 from app.schemas import (
     APIConfigurationCollectionOut,
     APIConfigurationCreate,
@@ -137,6 +138,7 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None, None]:
 app = FastAPI(title="AIStress API", version="0.1.0", lifespan=lifespan)
 app.include_router(catalog_router.router)
 app.include_router(evaluations_router.router)
+app.include_router(exports_router.router)
 app.mount(
     "/media",
     StaticFiles(directory=str(UPLOAD_DIRECTORY), check_dir=False),
@@ -179,6 +181,8 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    # Lets the browser read the file name of evaluation exports.
+    expose_headers=["Content-Disposition"],
 )
 
 

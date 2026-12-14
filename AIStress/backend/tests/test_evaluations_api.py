@@ -236,32 +236,50 @@ def test_tests_of_a_hidden_dimension_are_rejected(world: World) -> None:
     assert count(world.db, models.Evaluation) == 0
 
 
-def test_invalid_parameter_override_is_rejected(world: World) -> None:
-    response = api_call(
-        "POST", "/api/evaluations",
-        payload=world.body(params={str(world.mcq.test_id): {"temperature": 9}}),
-        cookie=world.alice_cookie,
-    )
+PER_RUN_PARAMS_REJECTED = (
+    "Per-run parameters are not supported; test defaults are set by an administrator."
+)
+
+
+def test_per_run_params_are_rejected(world: World, ollama_up: None) -> None:
+    # DEC-23: only the admin sets a test's defaults; a run cannot override them.
+    for params in ({str(world.mcq.test_id): {"repetitions": 1}}, {}, None):
+        for path in ("/api/evaluations/preview", "/api/evaluations"):
+            response = api_call("POST", path, payload=world.body(params=params),
+                                cookie=world.alice_cookie)
+            assert response.status_code == 422, (path, params)
+            assert response.json()["detail"] == PER_RUN_PARAMS_REJECTED
+    for model in (models.Evaluation, models.Execution, models.EvaluationLog):
+        assert count(world.db, model) == 0
+
+
+def test_per_run_params_are_not_in_the_api_schema(world: World) -> None:
+    schema = api_call("GET", "/openapi.json").json()
+    request = schema["components"]["schemas"]["EvaluationRequest"]
+    assert "params" not in request["properties"]
+
+
+def test_invalid_admin_parameter_override_is_rejected(world: World) -> None:
+    world.mcq.param_overrides = {"temperature": 9}
+    world.db.commit()
+    response = api_call("POST", "/api/evaluations", payload=world.body(),
+                        cookie=world.alice_cookie)
     assert response.status_code == 422
     assert "temperature" in response.json()["detail"]
-    response = api_call(
-        "POST", "/api/evaluations",
-        payload=world.body(params={str(world.labels.test_id): {"temperature": 1}}),
-        cookie=world.alice_cookie,
-    )
-    assert response.status_code == 422
+    assert count(world.db, models.Evaluation) == 0
 
 
 # --------------------------------------------------------------------------- preview
 
 
 def test_preview_makes_no_writes(world: World, ollama_up: None) -> None:
+    world.mcq.param_overrides = {"repetitions": 2}
+    world.db.commit()
     response = api_call(
         "POST", "/api/evaluations/preview",
         payload=world.body(
             model_ids=[world.tiny.model_id, world.small.model_id],
             test_ids=[world.mcq.test_id, world.labels.test_id],
-            params={str(world.mcq.test_id): {"repetitions": 2}},
         ),
         cookie=world.alice_cookie,
     )
@@ -570,11 +588,9 @@ def test_create_quick_batch_for_two_models(world: World) -> None:
 
 
 def test_create_full_mode_with_repetitions(world: World) -> None:
-    data = world.create(
-        mode="full",
-        test_ids=[world.mcq.test_id, world.labels.test_id],
-        params={str(world.labels.test_id): {"repetitions": 3}},
-    )
+    world.labels.param_overrides = {"repetitions": 3}
+    world.db.commit()
+    data = world.create(mode="full", test_ids=[world.mcq.test_id, world.labels.test_id])
     assert data["total_executions"] == 12 + 4 * 3
     repeats = world.db.scalars(
         select(models.Execution.repeat_index).where(
@@ -585,10 +601,9 @@ def test_create_full_mode_with_repetitions(world: World) -> None:
 
 
 def test_repetitions_get_distinct_seeds(world: World) -> None:
-    world.create(
-        test_ids=[world.labels.test_id],
-        params={str(world.labels.test_id): {"repetitions": 3, "seed": 100}},
-    )
+    world.labels.param_overrides = {"repetitions": 3, "seed": 100}
+    world.db.commit()
+    world.create(test_ids=[world.labels.test_id])
     rows = world.db.execute(
         select(models.Execution.item_id, models.Execution.repeat_index,
                models.Execution.parameters)
@@ -633,8 +648,17 @@ def test_admin_repetitions_override_scales_preview_and_executions(
     snapshot = world.db.scalar(select(models.Evaluation.config_snapshot))
     assert snapshot["tests"][0]["params"]["repetitions"] == 3
 
-    # A per-run value still takes precedence over the admin default.
-    again = world.create(params={str(world.mcq.test_id): {"repetitions": 1}})
+    # DEC-23: a run cannot override the admin default; only the admin can change it.
+    response = api_call(
+        "POST", "/api/evaluations",
+        payload=world.body(params={str(world.mcq.test_id): {"repetitions": 1}}),
+        cookie=world.alice_cookie,
+    )
+    assert response.status_code == 422
+    assert response.json()["detail"] == PER_RUN_PARAMS_REJECTED
+    world.mcq.param_overrides = {"repetitions": 1}
+    world.db.commit()
+    again = world.create()
     assert again["total_executions"] == 5
 
 
