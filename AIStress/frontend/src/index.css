@@ -21,6 +21,44 @@
   --color-warning: #b26b00;
   --color-danger: #d6201b;
 
+  /* Accent tints: soft backgrounds and outlines for selected / focused states, and a
+     darker accent for small text (6:1 on white). */
+  --color-accent-soft: #f0f5fe;
+  --color-accent-border: #bed4fb;
+  --color-accent-text: #1d5bd0;
+
+  /* Muted status tones for chips, dots and progress bars. Each -fg clears WCAG AA
+     (4.5:1) on its -bg; -dot is for graphics only. */
+  --tone-neutral-fg: #4a4a4a;
+  --tone-neutral-bg: #f1f1f1;
+  --tone-neutral-border: #e0e0e0;
+  --tone-neutral-dot: #8a8a8a;
+  --tone-info-fg: #1d5bd0;
+  --tone-info-bg: #ecf2fe;
+  --tone-info-border: #bed4fb;
+  --tone-info-dot: #276ef1;
+  --tone-success-fg: #036b39;
+  --tone-success-bg: #e8f5ef;
+  --tone-success-border: #b4dfca;
+  --tone-success-dot: #05944f;
+  --tone-warning-fg: #8a5300;
+  --tone-warning-bg: #f7f0e6;
+  --tone-warning-border: #e8d3b2;
+  --tone-warning-dot: #b26b00;
+  --tone-danger-fg: #b4161b;
+  --tone-danger-bg: #fbebea;
+  --tone-danger-border: #f3bcbb;
+  --tone-danger-dot: #d6201b;
+  /* Badge tones (not statuses): reasoning models, full mode, quantization. */
+  --tone-violet-fg: #5b3cc4;
+  --tone-violet-bg: #f2effd;
+  --tone-violet-border: #d4c8f8;
+  --tone-violet-dot: #7048e8;
+  --tone-teal-fg: #0a6573;
+  --tone-teal-bg: #e9f4f6;
+  --tone-teal-border: #b6dae0;
+  --tone-teal-dot: #0c8599;
+
   --radius: 8px;
   --radius-sm: 6px;
   --radius-lg: 12px;

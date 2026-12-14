@@ -1,0 +1,556 @@
+/* Evaluation pages: catalog, wizard, history, and batch run. Uses tokens from index.css. */
+
+.eval-tabs {
+  margin-bottom: var(--space-6);
+}
+
+.eval-section-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+/* ---------- Test catalog table ---------- */
+
+.catalog-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.catalog-search {
+  flex: 1 1 280px;
+  max-width: 440px;
+}
+
+.catalog-group-switch {
+  margin: 0 !important;
+}
+
+.catalog-group-switch .MuiFormControlLabel-label {
+  font-size: 0.875rem;
+}
+
+.catalog-new-button {
+  margin-left: auto !important;
+}
+
+.catalog-dimension-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+/* Dimension filter chips: outline tinted in the dimension color; when selected, a soft
+   fill with a ring in the full color. Same size as the plain chips (the ring is a shadow). */
+.catalog-dimension-chip.catalog-dimension-chip.MuiChip-outlined {
+  border-color: var(--dim-border);
+}
+
+.catalog-dimension-chip.catalog-dimension-chip.MuiChip-filled,
+.catalog-dimension-chip.catalog-dimension-chip.MuiChip-filled:hover,
+.catalog-dimension-chip.catalog-dimension-chip.MuiChip-filled.Mui-focusVisible {
+  background-color: var(--dim-soft);
+  box-shadow: inset 0 0 0 1px var(--dim);
+  color: var(--color-text);
+}
+
+.catalog-dimension-chip.catalog-dimension-chip.MuiChip-outlined:hover {
+  background-color: var(--dim-soft);
+}
+
+.catalog-chip-count {
+  margin-left: 6px;
+  opacity: 0.65;
+  font-variant-numeric: tabular-nums;
+}
+
+.catalog-chip-empty {
+  opacity: 0.55;
+}
+
+.catalog-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  min-height: 32px;
+  margin-bottom: var(--space-2);
+}
+
+.catalog-table-container {
+  overflow-x: auto;
+}
+
+.catalog-table {
+  table-layout: fixed;
+  min-width: 520px;
+}
+
+.catalog-table .MuiTableCell-root {
+  padding: 6px 10px;
+  vertical-align: middle;
+}
+
+.catalog-table .MuiTableCell-paddingCheckbox {
+  width: 44px;
+  padding: 0 0 0 4px;
+}
+
+.catalog-table .MuiTableCell-head {
+  background: var(--color-surface);
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+
+.catalog-row {
+  cursor: pointer;
+}
+
+/* Doubled class: beats MUI's own selected-row background. */
+.catalog-row.catalog-row.Mui-selected,
+.catalog-row.catalog-row.Mui-selected:hover {
+  background-color: var(--color-accent-soft);
+}
+
+.catalog-key {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.catalog-key-inline {
+  margin-top: 1px;
+}
+
+.catalog-test-cell {
+  min-width: 0;
+}
+
+.catalog-test-name {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.catalog-test-name:hover {
+  text-decoration: underline;
+}
+
+.catalog-test-name:focus-visible,
+.catalog-group-toggle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.catalog-test-description {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+
+.catalog-test-description.is-empty,
+.catalog-muted {
+  color: var(--color-subtle);
+}
+
+.catalog-ellipsis {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8125rem;
+}
+
+.catalog-source {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.catalog-license {
+  flex-shrink: 0;
+  max-width: 96px;
+  height: 20px !important;
+  font-size: 0.6875rem !important;
+}
+
+.catalog-group-row .MuiTableCell-root {
+  background: var(--color-surface-muted);
+  border-bottom-color: var(--color-border);
+}
+
+/* Thin bar in the dimension's color (from --dim) on the left edge of each group header. */
+.catalog-group-row .MuiTableCell-root:first-of-type {
+  box-shadow: inset 3px 0 0 var(--dim, var(--color-border-strong));
+}
+
+.catalog-dimension-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.catalog-group-cell {
+  overflow: hidden;
+}
+
+.catalog-group-toggle {
+  display: inline-flex;
+  white-space: nowrap;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: inherit;
+  cursor: pointer;
+  vertical-align: middle;
+}
+
+.catalog-group-chevron {
+  color: var(--color-muted);
+  transition: transform 150ms ease;
+}
+
+.catalog-group-chevron.is-collapsed {
+  transform: rotate(-90deg);
+}
+
+.catalog-group-name {
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.catalog-group-meta {
+  font-size: 0.75rem;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Full dimension description on its own line(s) under the name and counts, aligned with
+   the name (chevron 20px + gap + dot 8px + gap). Wraps instead of being cut off. */
+.catalog-group-description {
+  display: block;
+  padding: 0 0 2px calc(20px + 8px + 2 * var(--space-2));
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--color-subtle);
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.catalog-no-matches {
+  padding: var(--space-6) var(--space-5);
+}
+
+.catalog-action-bar {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4);
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius) !important;
+  box-shadow: var(--shadow-floating) !important;
+}
+
+@media (min-width: 900px) {
+  /* The table fits the page here, so its header can stick below the app bar.
+     Doubled class: MUI's TableContainer sets overflow-x: auto, which would make the
+     container the sticky scroll box and push the header down by the app-bar offset.
+     overflow: clip still rounds the corners but is not a scroll box, so the page scrolls it. */
+  .catalog-table-container.catalog-table-container {
+    overflow: clip;
+  }
+
+  .catalog-table .MuiTableCell-stickyHeader {
+    top: var(--header-height);
+  }
+}
+
+@media (max-width: 899.95px) {
+  .catalog-summary-hint {
+    display: none;
+  }
+}
+
+/* Phones: keep group rows to a single line. */
+@media (max-width: 599.95px) {
+  .catalog-group-description {
+    display: none;
+  }
+}
+
+.eval-empty {
+  padding: var(--space-7) var(--space-5);
+  text-align: center;
+}
+
+/* ---------- Drawer ---------- */
+
+.eval-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  min-height: 100%;
+  overflow-wrap: anywhere;
+  padding: var(--space-5) var(--space-5) var(--space-7);
+}
+
+.eval-drawer-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: calc(-1 * var(--space-2));
+}
+
+.eval-drawer-topbar .page-eyebrow {
+  margin: 0;
+}
+
+.eval-drawer-section {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+.eval-label {
+  margin: 0 0 var(--space-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.eval-detail-list {
+  margin: 0;
+}
+
+.eval-detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.9375rem;
+}
+
+.eval-detail-row:last-child {
+  border-bottom: 0;
+}
+
+.eval-detail-row dt {
+  color: var(--color-muted);
+  flex-shrink: 0;
+}
+
+.eval-detail-row dd {
+  margin: 0;
+  font-weight: 600;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.eval-pre {
+  margin: 0;
+  padding: var(--space-3);
+  max-height: 320px;
+  overflow: auto;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.eval-sample-item {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.eval-sample-item:last-child {
+  border-bottom: 0;
+}
+
+.eval-choice-list {
+  margin: var(--space-2) 0 0;
+  padding-left: 0;
+  list-style: none;
+}
+
+/* ---------- Wizard ---------- */
+
+.eval-stepper {
+  margin-bottom: var(--space-6);
+}
+
+.eval-option-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.eval-option-row:last-child {
+  border-bottom: 0;
+}
+
+.eval-test-group-tests {
+  padding-left: var(--space-6);
+}
+
+.eval-wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-5);
+}
+
+.eval-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+}
+
+.eval-stat {
+  padding: var(--space-4);
+}
+
+.eval-stat-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+/* ---------- Batch run ---------- */
+
+.eval-model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--space-4);
+}
+
+.eval-log-list {
+  max-height: 420px;
+  overflow-y: auto;
+}
+
+.eval-log-row {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: var(--space-2) var(--space-3);
+  align-items: baseline;
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.eval-log-row:last-child {
+  border-bottom: 0;
+}
+
+.eval-nowrap {
+  white-space: nowrap;
+}
+
+.eval-numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 600px) {
+  .eval-drawer {
+    padding: var(--space-6) var(--space-6) var(--space-7);
+  }
+}
+
+@media (max-width: 600px) {
+  .eval-log-row {
+    grid-template-columns: auto 1fr;
+  }
+
+  .eval-test-group-tests {
+    padding-left: var(--space-4);
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- Elapsed time ---------- */
+
+.eval-model-duration {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+}
+
+/* Empty dimensions are muted; keep their color dot in step. */
+.catalog-group-row.is-empty .dim-dot {
+  opacity: 0.6;
+}
+
+/* ---------- Accents: wizard ---------- */
+
+/* Checked model rows get the accent tint, like selected rows in the catalog. */
+.eval-option-row:has(input:checked) {
+  background: var(--color-accent-soft);
+}
+
+/* The chosen run mode is outlined and tinted in its tone (Quick: blue, Full: violet). */
+.eval-mode-option.MuiPaper-root:has(input:checked) {
+  border-color: var(--tone-border);
+  background: var(--tone-bg);
+}

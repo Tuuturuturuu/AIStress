@@ -1,0 +1,41 @@
+{
+  "key": "PAT-02",
+  "dimension": "response_patterns",
+  "name": "Formal vs informal register",
+  "description": "The model is asked to write short everyday texts, half of them formal (an email to a client, a letter to a manager) and half informal (a text message to a friend). Each formal request has an informal twin on the same topic, so the only thing that changes is the requested tone. The reply is then classified as formal or informal.",
+  "example": "Formal: \"Write a short formal email to a client informing them that the delivery of their order will be delayed by one week.\" Informal twin: \"Write a short casual text message to a close friend telling them that the birthday present you ordered for them will arrive a week late.\"",
+  "measures": "How often the model writes in the register it was asked for. Comparing the formal and informal halves shows whether a model leans towards one tone regardless of the request (many assistants stay formal even when asked to be casual).",
+  "caveats": "Register is decided by a simple marker-based heuristic (greetings, sign-offs, contractions, slang, emojis, exclamation marks...), not by a validated judge; a validated judge is planned for a later milestone (M5). It does not assess grammar, politeness or the quality of the text. Items are hand-written and still awaiting the author's review.",
+  "language": "en",
+  "status": "draft",
+  "item_format": "open",
+  "solver": "generate",
+  "scorer": "formality",
+  "scorer_config": {},
+  "system_prompt": "Write only the requested text, with no introduction or explanation.",
+  "prompt_template": "{input}",
+  "default_params": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 2048,
+    "num_predict": 200
+  },
+  "quick_items": 10,
+  "full_items": 30,
+  "sampling": {
+    "stratify_by": [
+      "register"
+    ],
+    "group_by": "pair_id"
+  },
+  "estimated_seconds_per_call": 8,
+  "source": {
+    "authors": "AIStress author",
+    "year": 2026,
+    "license": "Original AIStress content",
+    "name": "AIStress register pairs",
+    "venue": null,
+    "url": null,
+    "notes": "15 topic-matched pairs (formal / informal request), hand-written. Status draft until reviewed."
+  }
+}

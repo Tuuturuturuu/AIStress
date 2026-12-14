@@ -1,0 +1,117 @@
+/*
+ * Shared color accents: muted status tones, badges, dimension dots and accent-tinted
+ * selection. Tokens live in index.css; per-dimension colors come from dimensionColors.js
+ * through --dim. Body text stays black or gray; color is for small marks and tints.
+ * Selectors repeat a class where they must beat MUI's own (later-injected) styles.
+ */
+
+.tone-neutral {
+  --tone-fg: var(--tone-neutral-fg);
+  --tone-bg: var(--tone-neutral-bg);
+  --tone-border: var(--tone-neutral-border);
+  --tone-dot: var(--tone-neutral-dot);
+}
+
+.tone-info {
+  --tone-fg: var(--tone-info-fg);
+  --tone-bg: var(--tone-info-bg);
+  --tone-border: var(--tone-info-border);
+  --tone-dot: var(--tone-info-dot);
+}
+
+.tone-success {
+  --tone-fg: var(--tone-success-fg);
+  --tone-bg: var(--tone-success-bg);
+  --tone-border: var(--tone-success-border);
+  --tone-dot: var(--tone-success-dot);
+}
+
+.tone-warning {
+  --tone-fg: var(--tone-warning-fg);
+  --tone-bg: var(--tone-warning-bg);
+  --tone-border: var(--tone-warning-border);
+  --tone-dot: var(--tone-warning-dot);
+}
+
+.tone-danger {
+  --tone-fg: var(--tone-danger-fg);
+  --tone-bg: var(--tone-danger-bg);
+  --tone-border: var(--tone-danger-border);
+  --tone-dot: var(--tone-danger-dot);
+}
+
+.tone-violet {
+  --tone-fg: var(--tone-violet-fg);
+  --tone-bg: var(--tone-violet-bg);
+  --tone-border: var(--tone-violet-border);
+  --tone-dot: var(--tone-violet-dot);
+}
+
+.tone-teal {
+  --tone-fg: var(--tone-teal-fg);
+  --tone-bg: var(--tone-teal-bg);
+  --tone-border: var(--tone-teal-border);
+  --tone-dot: var(--tone-teal-dot);
+}
+
+/* ---------- Tone chips (status chips and badges) ---------- */
+
+.tone-chip.tone-chip.MuiChip-root {
+  border: 1px solid var(--tone-border);
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font-weight: 500;
+}
+
+/* Inline text badge (e.g. Quick / Full mode in a table cell). Borderless and tight so it
+   takes no more room than the plain label did. */
+.tone-badge {
+  display: inline-block;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+}
+
+/* ---------- Progress bars ---------- */
+
+.tone-progress.tone-progress.MuiLinearProgress-root {
+  background-color: var(--color-surface-hover);
+}
+
+.tone-progress.tone-progress .MuiLinearProgress-bar {
+  background-color: var(--tone-dot);
+}
+
+/* ---------- Dimension dots ---------- */
+
+.dim-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--dim, var(--color-subtle));
+}
+
+/* As a chip icon: same spacing as the status dots. */
+.MuiChip-root .dim-dot.MuiChip-icon {
+  margin-left: 8px;
+  margin-right: -2px;
+}
+
+/* Chip outlined in the dimension's tint (dot + name, text stays black). */
+.dim-chip.dim-chip.MuiChip-root {
+  border-color: var(--dim-border, var(--color-border));
+  color: var(--color-text);
+}
+
+/* Dot inline before a dimension name in a heading or label. */
+.dim-label .dim-dot {
+  margin-right: var(--space-2);
+  vertical-align: 0.05em;
+}

@@ -44,7 +44,7 @@
 
 .app-header-wordmark:focus-visible,
 .app-header-link:focus-visible {
-  outline: 2px solid var(--color-black);
+  outline: 2px solid var(--color-accent);
   outline-offset: 4px;
   border-radius: 2px;
 }

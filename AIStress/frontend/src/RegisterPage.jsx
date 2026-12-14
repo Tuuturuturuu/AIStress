@@ -69,7 +69,7 @@ function RegisterPage() {
         <Box className="auth-panel">
           <Box className="auth-header">
             <Typography variant="h3" component="h1" className="auth-title">
-              Create an account
+              Sign up
             </Typography>
             <Typography className="auth-subtitle">
               Start evaluating AI models with AIStress.
@@ -125,9 +125,9 @@ function RegisterPage() {
               className="auth-submit"
             >
               {busy ? (
-                <CircularProgress size={22} color="inherit" aria-label="Creating account" />
+                <CircularProgress size={22} color="inherit" aria-label="Signing up" />
               ) : (
-                'Create account'
+                'Sign up'
               )}
             </Button>
           </Box>

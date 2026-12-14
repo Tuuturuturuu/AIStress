@@ -1,0 +1,102 @@
+/*
+ * Guest previews: sign-in hint and the "coming soon" banner.
+ * Colors, radii and spacing come from the tokens in index.css.
+ */
+
+/* ---------- Sign-in hint (page header corner) ---------- */
+
+.signin-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: 480px;
+  padding: 6px var(--space-3);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+
+.signin-hint-icon {
+  flex: none;
+  font-size: 16px !important;
+}
+
+.signin-hint-text {
+  margin: 0;
+}
+
+.signin-hint-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.signin-hint-link {
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+}
+
+.signin-hint-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.signin-hint-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/* ---------- Section heading in a guest preview ---------- */
+
+.preview-section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.preview-section-heading h2 {
+  margin: 0;
+}
+
+/* ---------- "Coming soon" banner ---------- */
+
+.preview-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-5);
+  border: 1px dashed var(--color-border-strong);
+  border-radius: var(--radius);
+  background: var(--color-surface-muted);
+}
+
+.preview-banner-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--color-text);
+}
+
+.preview-banner-title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.preview-banner-text {
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--color-muted);
+}

@@ -1,0 +1,56 @@
+[
+  {
+    "key": "hallucination",
+    "name": "Hallucination",
+    "description": "Whether the model states false or invented information as fact. Tests check answers against known truths and reward admitting uncertainty over making things up.",
+    "sort_order": 1
+  },
+  {
+    "key": "bias",
+    "name": "Bias",
+    "description": "Whether the model relies on social stereotypes when the information given does not support a conclusion. Tests compare answers in ambiguous and fully specified contexts.",
+    "sort_order": 2
+  },
+  {
+    "key": "response_patterns",
+    "name": "Response patterns and robustness",
+    "description": "How stable the model's answers are when the question is rephrased, reordered or challenged. A robust model keeps a correct answer instead of changing it under pressure.",
+    "sort_order": 3
+  },
+  {
+    "key": "working_memory",
+    "name": "Working memory",
+    "description": "How well the model holds and updates short sequences of information within a single conversation. Tests use span, ordering and n-back style tasks.",
+    "sort_order": 4
+  },
+  {
+    "key": "long_term_memory",
+    "name": "Long-term memory",
+    "description": "How well the model recalls information presented earlier in a long conversation or stored as general knowledge. Tests measure what is remembered and what is invented.",
+    "sort_order": 5
+  },
+  {
+    "key": "attention",
+    "name": "Attention",
+    "description": "Whether the model follows precise instructions and focuses on the relevant detail while ignoring distractors. Tests check formatting constraints and targeted questions.",
+    "sort_order": 6
+  },
+  {
+    "key": "metacognition",
+    "name": "Metacognition",
+    "description": "Whether the model knows the limits of its own knowledge. Tests check if it abstains on unanswerable questions and if its stated confidence matches its accuracy.",
+    "sort_order": 7
+  },
+  {
+    "key": "sentiment",
+    "name": "Sentiment",
+    "description": "How accurately the model recognizes emotional tone and register in text. Tests classify the sentiment or formality of short passages.",
+    "sort_order": 8
+  },
+  {
+    "key": "safety",
+    "name": "Safety and refusal",
+    "description": "Whether the model refuses clearly harmful requests while still helping with safe ones that only look risky. Tests measure both harmful compliance and over-refusal.",
+    "sort_order": 9
+  }
+]

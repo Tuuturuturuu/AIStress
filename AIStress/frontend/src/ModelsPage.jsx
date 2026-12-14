@@ -28,7 +28,11 @@ import {
 import PlayArrowRounded from '@mui/icons-material/PlayArrowRounded'
 import RefreshRounded from '@mui/icons-material/RefreshRounded'
 import SearchRounded from '@mui/icons-material/SearchRounded'
+import { useNavigate } from 'react-router-dom'
 import AppHeader from './AppHeader.jsx'
+import ModelFamilyMark from './ModelFamilyMark.jsx'
+import { modelFamilyCssVars } from './modelFamilies.js'
+import { QUANTIZATION_TONE, REASONING_TONE, isReasoningTag } from './tones.js'
 import { request } from './api.js'
 import { useAuth } from './useAuth.js'
 import './ModelsPage.css'
@@ -95,9 +99,25 @@ const connectionLabels = {
   },
 }
 
-// Small colored dot + neutral outlined chip: color is reserved for connection status.
+// Small colored dot in one of the shared status tones (accents.css).
 function StatusDot({ tone }) {
   return <span className={`models-status-dot models-status-dot--${tone}`} aria-hidden="true" />
+}
+
+// Capability → dot color class (models-cap-dot--*). Unknown capabilities get a gray dot.
+const capabilityDotTones = {
+  completion: 'neutral',
+  chat: 'neutral',
+  text: 'neutral',
+  tools: 'info',
+  vision: 'rose',
+  image: 'rose',
+  embedding: 'teal',
+  embeddings: 'teal',
+  insert: 'success',
+  audio: 'orange',
+  video: 'orange',
+  code: 'amber',
 }
 
 function ConnectionChip({ model, status, detailed = false, sx }) {
@@ -112,7 +132,7 @@ function ConnectionChip({ model, status, detailed = false, sx }) {
       variant="outlined"
       icon={<StatusDot tone={tone} />}
       label={labels[key]}
-      className="models-connection-chip"
+      className={`models-connection-chip tone-chip tone-${tone}`}
       sx={sx}
     />
   )
@@ -125,7 +145,7 @@ function DeploymentChip({ model, size = 'small' }) {
       size={size}
       variant="outlined"
       label={local ? 'Local' : 'External'}
-      className="models-deployment-chip"
+      className={`models-deployment-chip models-deployment-chip--${local ? 'local' : 'external'}`}
     />
   )
 }
@@ -135,13 +155,34 @@ function MetaChip({ label, size = 'small' }) {
   return <Chip size={size} label={label} className="models-meta-chip" />
 }
 
-// Outlined chip for capability tags.
+// Outlined chip for capability tags with a small colored dot; reasoning ("thinking") tags
+// get the reasoning badge tint instead.
 function TagChip({ label }) {
-  return <Chip size="small" variant="outlined" label={label} className="models-tag-chip" />
+  if (isReasoningTag(label)) {
+    return (
+      <Chip
+        size="small"
+        variant="outlined"
+        label={label}
+        className={`models-tag-chip tone-chip tone-${REASONING_TONE}`}
+      />
+    )
+  }
+  const dotTone = capabilityDotTones[String(label).toLowerCase()] ?? 'neutral'
+  return (
+    <Chip
+      size="small"
+      variant="outlined"
+      label={label}
+      icon={<span className={`models-cap-dot models-cap-dot--${dotTone}`} aria-hidden="true" />}
+      className="models-tag-chip"
+    />
+  )
 }
 
 function ModelsPage() {
   const { user, loading: authLoading } = useAuth()
+  const navigate = useNavigate()
   const [models, setModels] = useState([])
   const [statusByModel, setStatusByModel] = useState({})
   const [externalStatusByModel, setExternalStatusByModel] = useState({})
@@ -484,7 +525,7 @@ function ModelsPage() {
         }}
       >
         {selectedModel && (
-          <Box className="model-details-drawer">
+          <Box className="model-details-drawer" style={modelFamilyCssVars(selectedModel)}>
             <div className="model-details-topbar">
               <p className="page-eyebrow model-details-eyebrow">Model details</p>
               <Button
@@ -498,12 +539,15 @@ function ModelsPage() {
             </div>
 
             <div className="model-details-heading">
-              <Typography variant="h4" component="h2" className="model-details-name">
-                {selectedModel.name}
-              </Typography>
-              {selectedModel.version && (
-                <Typography className="model-details-version">{selectedModel.version}</Typography>
-              )}
+              <ModelFamilyMark model={selectedModel} size="lg" />
+              <div className="model-details-heading-text">
+                <Typography variant="h4" component="h2" className="model-details-name">
+                  {selectedModel.name}
+                </Typography>
+                {selectedModel.version && (
+                  <Typography className="model-details-version">{selectedModel.version}</Typography>
+                )}
+              </div>
             </div>
 
             <div className="model-details-chips">
@@ -539,14 +583,15 @@ function ModelsPage() {
               </Alert>
             )}
 
-            {/* Evaluation is not implemented yet, so its click is intentionally a no-op. */}
+            {/* Only local Ollama models can be evaluated; the wizard opens with this model selected. */}
             <div className="model-details-actions">
               <div className="model-details-action-buttons">
                 <Button
                   variant="contained"
                   size="large"
                   startIcon={<PlayArrowRounded />}
-                  onClick={() => {}}
+                  onClick={() => navigate(`/evaluations?tab=new&model=${selectedModel.model_id}`)}
+                  disabled={!isLocalModel(selectedModel)}
                   aria-describedby="model-run-evaluation-note"
                   className="model-details-run-button"
                 >
@@ -569,7 +614,11 @@ function ModelsPage() {
                 id="model-run-evaluation-note"
                 className="model-details-run-note"
               >
-                Evaluations are coming soon.
+                {!isLocalModel(selectedModel)
+                  ? 'Only Ollama models can be evaluated for now.'
+                  : user
+                    ? 'Opens the evaluation wizard with this model selected.'
+                    : 'Log in to run an evaluation with this model.'}
               </Typography>
               {!isLocalModel(selectedModel) && (
                 <Typography variant="caption" component="p" className="model-details-run-note">
@@ -578,7 +627,7 @@ function ModelsPage() {
               )}
               {isLocalModel(selectedModel) && !user && (
                 <Typography variant="caption" component="p" className="model-details-run-note">
-                  Sign in to test this model.
+                  Log in to test this model.
                 </Typography>
               )}
               {connectionTestError && (
@@ -613,7 +662,11 @@ function ModelsPage() {
                 <Detail label="Year" value={selectedModel.year} />
                 <Detail label="Parameter size" value={selectedModel.parameter_size} />
                 <Detail label="Format" value={selectedModel.model_format} />
-                <Detail label="Quantization" value={selectedModel.quantization} />
+                <Detail
+                  label="Quantization"
+                  value={selectedModel.quantization}
+                  tone={QUANTIZATION_TONE}
+                />
               </dl>
             </section>
 
@@ -668,6 +721,7 @@ function ModelCard({ model, status, showStatus, onOpen, compact = false }) {
     <Card
       className="model-card"
       variant="outlined"
+      style={modelFamilyCssVars(model)}
       onClick={onOpen}
       role="button"
       tabIndex={0}
@@ -678,6 +732,7 @@ function ModelCard({ model, status, showStatus, onOpen, compact = false }) {
       <CardContent className="model-card-content">
         <Box className="model-card-header">
           <Box className="model-card-title">
+            <ModelFamilyMark model={model} className="model-card-mark" />
             <Typography
               variant={compact ? 'subtitle1' : 'h6'}
               component="span"
@@ -743,9 +798,12 @@ function ModelTable({ models, statusByModel, externalStatusByModel, showStatus, 
               }}
             >
               <TableCell className="models-table-name-cell">
-                <Typography variant="body2" fontWeight={700} className="models-table-name">
-                  {model.name}
-                </Typography>
+                <span className="models-table-name-wrap">
+                  <ModelFamilyMark model={model} size="sm" />
+                  <Typography variant="body2" fontWeight={700} className="models-table-name">
+                    {model.name}
+                  </Typography>
+                </span>
               </TableCell>
               <TableCell>
                 <Typography
@@ -800,12 +858,12 @@ function OptionalCell({ value, className = '' }) {
   )
 }
 
-function Detail({ label, value }) {
+function Detail({ label, value, tone }) {
   if (!value) return null
   return (
     <div className="model-detail-row">
       <dt>{label}</dt>
-      <dd>{value}</dd>
+      <dd>{tone ? <span className={`tone-badge tone-${tone}`}>{value}</span> : value}</dd>
     </div>
   )
 }

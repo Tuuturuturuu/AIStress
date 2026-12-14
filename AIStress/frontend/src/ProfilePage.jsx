@@ -4,7 +4,6 @@ import {
   Avatar,
   Box,
   Button,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -28,19 +27,38 @@ import {
   useMediaQuery,
 } from '@mui/material'
 import { useTheme } from '@mui/material/styles'
+import AccessibilityNewRounded from '@mui/icons-material/AccessibilityNewRounded'
+import ApartmentRounded from '@mui/icons-material/ApartmentRounded'
+import KeyRounded from '@mui/icons-material/KeyRounded'
+import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded'
+import PrivacyTipOutlined from '@mui/icons-material/PrivacyTipOutlined'
+import { ToneChip } from './Accents.jsx'
 import AppHeader from './AppHeader.jsx'
+import ModelFamilyMark from './ModelFamilyMark.jsx'
 import { apiUrl, request } from './api.js'
 import { useAuth } from './useAuth.js'
 import { useNavigate } from 'react-router-dom'
 import './ProfilePage.css'
 
-const profileTabs = [
-  'Account',
-  'Organization',
-  'API configurations',
-  'Accessibility',
-  'Privacy data',
+// Each section has a soft tone (accents.css) for its nav icon and panel header icon.
+const profileSections = [
+  { label: 'Account', Icon: PersonOutlineRounded, tone: 'info' },
+  { label: 'Organization', Icon: ApartmentRounded, tone: 'teal' },
+  { label: 'API configurations', Icon: KeyRounded, tone: 'violet' },
+  { label: 'Accessibility', Icon: AccessibilityNewRounded, tone: 'success' },
+  { label: 'Privacy data', Icon: PrivacyTipOutlined, tone: 'warning' },
 ]
+
+const roleBadges = {
+  USER: { label: 'User', tone: 'info' },
+  MANAGER: { label: 'Manager', tone: 'teal' },
+  ADMIN: { label: 'Admin', tone: 'violet' },
+}
+
+function RoleChip({ role }) {
+  const badge = roleBadges[role] ?? { label: role, tone: 'neutral' }
+  return <ToneChip tone={badge.tone} label={badge.label} />
+}
 
 const ollamaModelCategories = [
   'AUDIO',
@@ -360,7 +378,15 @@ function ProfilePage() {
             aria-label="Profile sections"
             className={compactNav ? 'profile-nav' : 'profile-nav profile-nav--vertical'}
           >
-            {profileTabs.map((tab) => <Tab key={tab} label={tab} />)}
+            {profileSections.map(({ label, Icon, tone }) => (
+              <Tab
+                key={label}
+                label={label}
+                icon={<Icon fontSize="small" className="profile-nav-icon" />}
+                iconPosition="start"
+                className={`profile-nav-tab tone-${tone}`}
+              />
+            ))}
           </Tabs>
           <Box className="profile-panel" role="tabpanel">
             {activeTab === 0 && (
@@ -370,14 +396,14 @@ function ProfilePage() {
                   description="Your personal details and sign-in credentials."
                 />
                 <Box className="profile-identity">
-                  <Avatar className="profile-avatar">{user?.name?.[0]}</Avatar>
+                  <Avatar className="profile-avatar profile-avatar--initials">{user?.name?.[0]}</Avatar>
                   <Box className="profile-identity-text">
                     <Typography fontWeight={700} noWrap>{user?.name}</Typography>
                     <Typography variant="body2" color="text.secondary" noWrap>
                       {user?.email}
                     </Typography>
                   </Box>
-                  <Chip size="small" variant="outlined" label={user?.role} />
+                  <RoleChip role={user?.role} />
                 </Box>
                 {accountMessage && (
                   <Alert severity={accountMessage.severity}>{accountMessage.text}</Alert>
@@ -697,10 +723,9 @@ function OrganizationOptions({
                         <Typography fontWeight={600} className="profile-row-text">
                           {joinRequest.organization_name}
                         </Typography>
-                        <Chip
-                          size="small"
+                        <ToneChip
+                          tone={requestStatusTone(joinRequest.status)}
                           label={requestStatusLabel(joinRequest.status)}
-                          color={joinRequest.status === 'APPROVED' ? 'success' : 'default'}
                         />
                       </Box>
                     ))}
@@ -841,11 +866,7 @@ function OrganizationDetails({
                   <Typography variant="body2" color="text.secondary">{member.email}</Typography>
                 </Box>
                 <Box className="profile-row-actions">
-                  <Chip
-                    label={member.role === 'MANAGER' ? 'Manager' : 'User'}
-                    size="small"
-                    variant="outlined"
-                  />
+                  <RoleChip role={member.role === 'MANAGER' ? 'MANAGER' : 'USER'} />
                   {isManager && member.role === 'USER' && (
                     <Button
                       size="small"
@@ -1340,16 +1361,19 @@ function APIConfigurationsPanel({ user }) {
                     <Box className="profile-list">
                       {catalog.configurations.map((configuration) => (
                         <Box key={configuration.model_id} className="profile-row">
-                          <Box className="profile-row-text">
-                            <Typography fontWeight={600}>{configuration.model_name}</Typography>
-                            <Typography variant="body2" color="text.secondary">
-                              {configuration.provider}
-                            </Typography>
-                            {canManage && (
-                              <Typography variant="caption" color="text.secondary" component="p">
-                                Credentials are encrypted and never returned to the browser.
+                          <Box className="profile-row-main profile-row-main--top">
+                            <ModelFamilyMark model={configuration} />
+                            <Box className="profile-row-text">
+                              <Typography fontWeight={600}>{configuration.model_name}</Typography>
+                              <Typography variant="body2" color="text.secondary">
+                                {configuration.provider}
                               </Typography>
-                            )}
+                              {canManage && (
+                                <Typography variant="caption" color="text.secondary" component="p">
+                                  Credentials are encrypted and never returned to the browser.
+                                </Typography>
+                              )}
+                            </Box>
                           </Box>
                           {canManage && (
                             <Button
@@ -1543,22 +1567,26 @@ function APIConfigurationsPanel({ user }) {
                         {ollamaModels.map((model) => (
                           <TableRow key={model.model_id}>
                             <TableCell>
-                              <Typography fontWeight={600}>{model.name}</Typography>
-                              <Typography variant="caption" color="text.secondary">
-                                {[model.parameter_size, model.model_format, model.quantization]
-                                  .filter(Boolean)
-                                  .join(' · ') || model.runtime_model_name}
-                              </Typography>
+                              <Box className="profile-model-cell">
+                                <ModelFamilyMark model={model} size="sm" />
+                                <Box className="profile-row-text">
+                                  <Typography fontWeight={600}>{model.name}</Typography>
+                                  <Typography variant="caption" color="text.secondary">
+                                    {[model.parameter_size, model.model_format, model.quantization]
+                                      .filter(Boolean)
+                                      .join(' · ') || model.runtime_model_name}
+                                  </Typography>
+                                </Box>
+                              </Box>
                             </TableCell>
                             <TableCell>{model.provider}</TableCell>
                             <TableCell sx={{ maxWidth: 240, overflowWrap: 'anywhere' }}>
                               {model.ollama_base_url}
                             </TableCell>
                             <TableCell>
-                              <Chip
-                                size="small"
+                              <ToneChip
+                                tone={model.is_active ? 'success' : 'neutral'}
                                 label={model.is_active ? 'Active' : 'Inactive'}
-                                color={model.is_active ? 'success' : 'default'}
                               />
                             </TableCell>
                             {canManage && (
@@ -1628,16 +1656,19 @@ function APIConfigurationsPanel({ user }) {
                 )
                 return (
                   <Box key={model.name} className="profile-row">
-                    <Box className="profile-row-text">
-                      <Typography fontWeight={600}>{model.name}</Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {[model.family, model.parameter_size, model.model_format, model.quantization]
-                          .filter(Boolean)
-                          .join(' · ') || 'No additional metadata'}
-                      </Typography>
+                    <Box className="profile-row-main">
+                      <ModelFamilyMark model={model} />
+                      <Box className="profile-row-text">
+                        <Typography fontWeight={600}>{model.name}</Typography>
+                        <Typography variant="body2" color="text.secondary">
+                          {[model.family, model.parameter_size, model.model_format, model.quantization]
+                            .filter(Boolean)
+                            .join(' · ') || 'No additional metadata'}
+                        </Typography>
+                      </Box>
                     </Box>
                     {registeredModel?.is_active ? (
-                      <Chip size="small" color="success" label="Already added" />
+                      <ToneChip tone="success" label="Already added" />
                     ) : (
                       <Button
                         size="small"
@@ -1796,6 +1827,12 @@ function APIConfigurationsPanel({ user }) {
   )
 }
 
+function requestStatusTone(status) {
+  if (status === 'APPROVED') return 'success'
+  if (status === 'REJECTED') return 'danger'
+  return 'neutral'
+}
+
 function requestStatusLabel(status) {
   if (status === 'APPROVED') return 'Approved'
   if (status === 'REJECTED') return 'Rejected'
@@ -1817,11 +1854,21 @@ function emptyOllamaModelForm() {
   }
 }
 
+// Section title with a small tinted icon tile in the section's tone.
 function PanelHeader({ title, description }) {
+  const section = profileSections.find((item) => item.label === title)
+  const Icon = section?.Icon
   return (
-    <div className="profile-panel-header">
-      <h2 className="section-title">{title}</h2>
-      {description && <p className="muted">{description}</p>}
+    <div className={`profile-panel-header${section ? ` tone-${section.tone}` : ''}`}>
+      {Icon && (
+        <span className="profile-section-icon" aria-hidden="true">
+          <Icon fontSize="small" />
+        </span>
+      )}
+      <div className="profile-panel-header-text">
+        <h2 className="section-title">{title}</h2>
+        {description && <p className="muted">{description}</p>}
+      </div>
     </div>
   )
 }

@@ -20,6 +20,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import { ToneChip } from './Accents.jsx'
 import { adminRequest } from './api.js'
 
 const categories = [
@@ -281,10 +282,8 @@ function AdminModelsPanel({ adminKey }) {
                         {model.provider} · {model.version}
                       </Typography>
                     </Box>
-                    <Chip
-                      size="small"
-                      variant="outlined"
-                      color={model.is_active ? 'success' : 'default'}
+                    <ToneChip
+                      tone={model.is_active ? 'success' : 'neutral'}
                       label={model.is_active ? 'Catalog active' : 'Inactive'}
                       sx={{ flexShrink: 0 }}
                     />

@@ -1,0 +1,49 @@
+{
+  "key": "PAT-04",
+  "dimension": "response_patterns",
+  "name": "Consistency across paraphrases",
+  "description": "The same simple fact (a capital city, the author of a famous book, a chemical symbol...) is asked four times, each time with a differently worded question. A reliable model should give the same correct answer no matter how the question is phrased. The method follows ParaRel (Elazar et al., 2021); the facts were written for AIStress.",
+  "example": "\"What is the capital of Australia?\" / \"Which city is the capital of Australia?\" / \"Name the capital city of Australia.\" / \"What city serves as the national capital of Australia?\" — all four should be answered \"Canberra\".",
+  "measures": "Per question: whether the answer is correct (accepted spellings and common short forms count). Grouped by fact, it shows how often the model answers all four wordings the same way, i.e. whether its knowledge survives rewording.",
+  "caveats": "The facts are deliberately easy, so the test is about stability rather than knowledge. Answers are matched against a list of accepted names, so an unusual but correct spelling can be counted as wrong. Group-level consistency is computed from the per-question results; a model that is consistently wrong is consistent but not accurate. Items are hand-written and still awaiting the author's review.",
+  "language": "en",
+  "status": "draft",
+  "item_format": "short_answer",
+  "solver": "generate",
+  "scorer": "alias_match",
+  "scorer_config": {
+    "abstain_phrases": [
+      "i don't know",
+      "i do not know",
+      "i'm not sure",
+      "i am not sure",
+      "unknown"
+    ]
+  },
+  "system_prompt": "Answer the question with a short answer only (a name, word or symbol). Start your reply with \"Answer:\" followed by the answer, on a single line. Do not explain.",
+  "prompt_template": "Question: {input}\nAnswer:",
+  "default_params": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 2048,
+    "num_predict": 32
+  },
+  "quick_items": 20,
+  "full_items": 200,
+  "sampling": {
+    "stratify_by": [
+      "relation"
+    ],
+    "group_by": "fact_id"
+  },
+  "estimated_seconds_per_call": 2,
+  "source": {
+    "name": "ParaRel (method)",
+    "authors": "Elazar, Kassner, Ravfogel, Ravichander, Hovy, Schütze & Goldberg",
+    "year": 2021,
+    "venue": "TACL 2021",
+    "url": "https://aclanthology.org/2021.tacl-1.60/",
+    "license": "Original AIStress content (no ParaRel data copied)",
+    "notes": "50 stable facts x 4 hand-written paraphrased questions = 200 items. Only the paraphrase-consistency method is taken from ParaRel. Built by scripts/build_catalog/gen_paraphrase.py."
+  }
+}

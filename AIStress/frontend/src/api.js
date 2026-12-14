@@ -11,6 +11,20 @@ export class ApiError extends Error {
   }
 }
 
+// FastAPI validation errors (422) return a list of {loc, msg}; turn them into readable text.
+function errorDetail(detail) {
+  if (typeof detail === 'string' && detail) return detail
+  if (Array.isArray(detail) && detail.length > 0) {
+    return detail
+      .map((item) => (typeof item === 'string' ? item : item?.msg))
+      // Pydantic prefixes messages raised by custom validators with "Value error, ".
+      .map((message) => (typeof message === 'string' ? message.replace(/^Value error, /, '') : message))
+      .filter(Boolean)
+      .join(' ') || 'The request could not be completed.'
+  }
+  return 'The request could not be completed.'
+}
+
 export async function request(path, options = {}) {
   const isFormData = options.body instanceof FormData
   const response = await fetch(`${API_URL}${path}`, {
@@ -23,7 +37,7 @@ export async function request(path, options = {}) {
   })
   const data = await response.json().catch(() => ({}))
   if (!response.ok) {
-    throw new ApiError(data.detail ?? 'The request could not be completed.', response.status)
+    throw new ApiError(errorDetail(data.detail), response.status)
   }
   return data
 }

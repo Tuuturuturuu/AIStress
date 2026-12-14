@@ -1,0 +1,613 @@
+/*
+ * Welcome (landing) page. Neutral tokens come from index.css; per-dimension accents
+ * come from dimensionColors.js through the --dim, --dim-soft and --dim-border
+ * custom properties set inline on each card.
+ */
+
+.welcome {
+  flex: 1;
+  width: 100%;
+}
+
+/* ---------- Shared bits ---------- */
+
+.welcome-spectrum-dots {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.welcome-spectrum-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.welcome-spectrum-bar {
+  display: flex;
+  height: 4px;
+  overflow: hidden;
+}
+
+.welcome-spectrum-bar span {
+  flex: 1;
+}
+
+.welcome-link {
+  font-weight: 600;
+  color: var(--color-text);
+  text-decoration: underline;
+  text-decoration-color: var(--color-border-strong);
+  text-underline-offset: 3px;
+}
+
+.welcome-link:hover {
+  text-decoration-color: currentColor;
+}
+
+.welcome-link:focus-visible {
+  outline: 2px solid var(--color-black);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.welcome-section {
+  padding-top: var(--space-9);
+  padding-bottom: var(--space-9);
+}
+
+.welcome-section-head {
+  max-width: 680px;
+  margin-bottom: var(--space-7);
+}
+
+.welcome-section-title {
+  margin: 0 !important;
+}
+
+.welcome-section-text {
+  margin-top: var(--space-3) !important;
+  font-size: 1.0625rem !important;
+  color: var(--color-muted);
+}
+
+/* ---------- Hero ---------- */
+
+.welcome-hero {
+  position: relative;
+  overflow: hidden;
+  /* Soft color wash behind the profile visual; fades out well before the edges. */
+  background:
+    radial-gradient(circle at 78% 42%, rgb(112 72 232 / 7%), transparent 26%),
+    radial-gradient(circle at 88% 58%, rgb(12 133 153 / 6%), transparent 22%),
+    radial-gradient(circle at 70% 62%, rgb(232 89 12 / 4%), transparent 20%);
+}
+
+.welcome-hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  align-items: center;
+  gap: var(--space-7);
+  padding-top: clamp(48px, 10vh, 112px);
+  padding-bottom: clamp(48px, 9vh, 96px);
+}
+
+.welcome-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-5);
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.welcome-title {
+  max-width: 720px;
+  margin: 0 !important;
+  font-size: clamp(2.375rem, 1.5rem + 3.4vw, 4rem) !important;
+  font-weight: 800 !important;
+  line-height: 1.04 !important;
+  letter-spacing: -0.045em !important;
+  overflow-wrap: break-word;
+}
+
+.welcome-subtitle {
+  max-width: 580px;
+  margin-top: var(--space-5) !important;
+  font-size: clamp(1.0625rem, 1rem + 0.3vw, 1.25rem) !important;
+  line-height: 1.55 !important;
+  color: var(--color-muted);
+}
+
+.welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.welcome-account {
+  margin-top: var(--space-4);
+  font-size: 0.9375rem;
+  color: var(--color-muted);
+}
+
+.welcome-hero-visual {
+  margin: 0;
+  justify-self: end;
+  width: 100%;
+  max-width: 500px;
+}
+
+.welcome-glyph {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.welcome-glyph-ring {
+  fill: none;
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.welcome-glyph-spoke {
+  stroke: var(--color-border);
+  stroke-width: 1;
+}
+
+.welcome-glyph-shape {
+  stroke: var(--color-black);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.welcome-glyph-dot {
+  stroke: var(--color-white);
+  stroke-width: 2;
+}
+
+.welcome-glyph-label {
+  font-size: 11.5px;
+  font-weight: 500;
+  fill: var(--color-muted);
+}
+
+.welcome-hero-caption {
+  margin-top: var(--space-2);
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--color-subtle);
+}
+
+/* ---------- Key facts ---------- */
+
+.welcome-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.welcome-fact {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-5) var(--space-5) var(--space-5) 0;
+}
+
+.welcome-fact + .welcome-fact {
+  padding-left: var(--space-5);
+  border-left: 1px solid var(--color-border);
+}
+
+.welcome-fact dt {
+  font-size: 0.875rem;
+  color: var(--color-muted);
+}
+
+.welcome-fact dd {
+  margin: 0;
+  font-size: clamp(1.75rem, 1.4rem + 1.2vw, 2.5rem);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Dimensions ---------- */
+
+.welcome-dimensions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-dimension {
+  --dim: var(--color-muted);
+  --dim-soft: var(--color-surface-muted);
+  --dim-border: var(--color-border-strong);
+
+  position: relative;
+  display: flex;
+  gap: var(--space-4);
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  transition: border-color 140ms ease;
+}
+
+.welcome-dimension:hover {
+  border-color: var(--dim-border);
+}
+
+.welcome-dimension-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--dim-soft);
+  color: var(--dim);
+}
+
+.welcome-dimension-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.welcome-dimension-name {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.welcome-dimension-text {
+  margin-top: var(--space-1);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+
+.welcome-dimension-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: var(--space-3);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.welcome-dimension-meta::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--dim);
+}
+
+.welcome-inline-cta {
+  margin-top: var(--space-5) !important;
+  margin-left: -12px !important;
+}
+
+/* ---------- How it works ---------- */
+
+.welcome-band {
+  background: var(--color-surface-muted);
+  border-top: 1px solid var(--color-border);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.welcome-steps {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-step {
+  position: relative;
+  min-width: 0;
+}
+
+.welcome-step-marker {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* Thin connector from each step to the next, tinted along the spectrum. */
+.welcome-step:not(:last-child) .welcome-step-marker::after {
+  content: '';
+  flex: 1;
+  height: 2px;
+  margin-right: calc(var(--space-3) * -1);
+  border-radius: 2px;
+  background: linear-gradient(90deg, var(--step-from), var(--step-to));
+  opacity: 0.45;
+}
+
+.welcome-step:nth-child(1) { --step-from: #4c6ef5; --step-to: #7048e8; }
+.welcome-step:nth-child(2) { --step-from: #7048e8; --step-to: #ae3ec9; }
+.welcome-step:nth-child(3) { --step-from: #ae3ec9; --step-to: #d6336c; }
+
+.welcome-step-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: var(--color-black);
+  color: var(--color-white);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.welcome-step-icon {
+  flex: none;
+  color: var(--color-muted);
+}
+
+.welcome-step-title {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.welcome-step-text {
+  margin-top: var(--space-2);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+
+/* ---------- Rigor ---------- */
+
+.welcome-rigor {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  gap: var(--space-7) var(--space-8);
+  align-items: start;
+}
+
+.welcome-rigor-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-6) var(--space-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-rigor-item {
+  display: flex;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.welcome-rigor-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #e9f0fe;
+  color: var(--color-accent);
+}
+
+.welcome-rigor-title {
+  margin: 6px 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.welcome-rigor-text {
+  margin-top: var(--space-1);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+
+/* ---------- Closing call to action ---------- */
+
+.welcome-closing-section {
+  padding-bottom: var(--space-9);
+}
+
+.welcome-closing {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5) var(--space-7);
+  overflow: hidden;
+  padding: var(--space-7);
+  border-radius: var(--radius-lg);
+  background: var(--color-black);
+  color: var(--color-white);
+}
+
+.welcome-closing-bar {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+.welcome-closing-copy {
+  max-width: 560px;
+}
+
+.welcome-closing-title {
+  margin: 0;
+  font-size: clamp(1.5rem, 1.2rem + 1vw, 2rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+
+.welcome-closing-text {
+  margin-top: var(--space-2);
+  color: #b8b8b8;
+}
+
+.welcome-closing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.welcome-btn-light {
+  background-color: var(--color-white) !important;
+  color: var(--color-black) !important;
+}
+
+.welcome-btn-light:hover {
+  background-color: var(--color-surface-hover) !important;
+}
+
+.welcome-btn-ghost {
+  border-color: rgb(255 255 255 / 40%) !important;
+  color: var(--color-white) !important;
+}
+
+.welcome-btn-ghost:hover {
+  border-color: var(--color-white) !important;
+  background-color: rgb(255 255 255 / 8%) !important;
+}
+
+.welcome-closing .MuiButtonBase-root.Mui-focusVisible {
+  outline-color: var(--color-white);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1024px) {
+  .welcome-dimensions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .welcome-rigor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .welcome-hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-6);
+  }
+
+  .welcome-hero-visual {
+    justify-self: center;
+    max-width: 460px;
+  }
+
+  .welcome-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .welcome-fact:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .welcome-fact:nth-child(n + 3) {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .welcome-steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-6) var(--space-5);
+  }
+
+  .welcome-step .welcome-step-marker::after {
+    display: none;
+  }
+
+  .welcome-section {
+    padding-top: var(--space-8);
+    padding-bottom: var(--space-8);
+  }
+}
+
+@media (max-width: 600px) {
+  .welcome-dimensions,
+  .welcome-steps,
+  .welcome-rigor-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .welcome-dimension {
+    padding: var(--space-4);
+  }
+
+  /* The profile visual scales down; keep its labels readable. */
+  .welcome-glyph-label {
+    font-size: 14px;
+  }
+
+  .welcome-section-head {
+    margin-bottom: var(--space-6);
+  }
+
+  .welcome-closing {
+    padding: var(--space-6) var(--space-5);
+  }
+
+  .welcome-closing-section {
+    padding-bottom: var(--space-8);
+  }
+}
+
+@media (max-width: 480px) {
+  .welcome-actions .MuiButton-root,
+  .welcome-closing-actions .MuiButton-root {
+    flex: 1 1 100%;
+  }
+
+  .welcome-eyebrow {
+    font-size: 0.75rem;
+  }
+
+  .welcome-fact,
+  .welcome-fact + .welcome-fact {
+    padding: var(--space-4) var(--space-3) var(--space-4) 0;
+  }
+
+  .welcome-fact:nth-child(even) {
+    padding-left: var(--space-4);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .welcome-dimension {
+    transition: none;
+  }
+}

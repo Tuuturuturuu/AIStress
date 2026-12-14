@@ -14,8 +14,10 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
+import { ToneChip } from './Accents.jsx'
 import AppHeader from './AppHeader.jsx'
 import AdminModelsPanel from './AdminModelsPanel.jsx'
+import AdminTestsPanel from './AdminTestsPanel.jsx'
 import { adminRequest } from './api.js'
 import { useAuth } from './useAuth.js'
 
@@ -79,7 +81,7 @@ function AdminPanel() {
             <p className="page-eyebrow">Platform administration</p>
             <h1 className="page-title">Admin Panel</h1>
             <p className="page-subtitle">
-              Manage accounts, organizations, and the AI model catalog.
+              Manage accounts, organizations, the AI model catalog, and the test catalog.
             </p>
           </div>
         </header>
@@ -133,8 +135,11 @@ function AdminPanel() {
             >
               <Tab label="Users & Organizations" />
               <Tab label="AI Models" />
+              <Tab label="Tests" />
             </Tabs>
-            {activeSection === 1 ? (
+            {activeSection === 2 ? (
+              <AdminTestsPanel adminKey={adminKey} />
+            ) : activeSection === 1 ? (
               <AdminModelsPanel adminKey={adminKey} />
             ) : (
               <Stack spacing={3}>
@@ -263,14 +268,7 @@ function PanelHeading({ title, count }) {
 }
 
 function StatusChip({ active }) {
-  return (
-    <Chip
-      size="small"
-      variant="outlined"
-      color={active ? 'success' : 'default'}
-      label={active ? 'Active' : 'Inactive'}
-    />
-  )
+  return <ToneChip tone={active ? 'success' : 'neutral'} label={active ? 'Active' : 'Inactive'} />
 }
 
 function EmptyText({ children }) {

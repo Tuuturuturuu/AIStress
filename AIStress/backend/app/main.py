@@ -1,6 +1,4 @@
-import hmac
 import logging
-import os
 import time
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
@@ -39,9 +37,21 @@ from app.auth import (
     SESSION_COOKIE_NAME,
     SESSION_MAX_AGE_SECONDS,
     create_session_token,
-    get_session_user_id,
 )
-from app.database import Base, engine, get_db, install_database_constraints
+from app.database import (
+    Base,
+    SessionLocal,
+    engine,
+    get_db,
+    install_database_constraints,
+)
+from app.deps import (
+    get_current_user,
+    get_optional_current_user,
+    require_admin,
+    verify_current_password,
+)
+from app.engine.catalog import format_report, sync_catalog
 from app.credentials import encrypt_credentials
 from app.ollama import (
     OllamaUnavailableError,
@@ -51,6 +61,8 @@ from app.ollama import (
     validate_ollama_base_url,
 )
 from app.passwords import hash_password, verify_password
+from app.routers import catalog as catalog_router
+from app.routers import evaluations as evaluations_router
 from app.schemas import (
     APIConfigurationCollectionOut,
     APIConfigurationCreate,
@@ -93,64 +105,6 @@ ALLOWED_LOGO_FORMATS = {
 }
 
 
-def get_current_user(
-    request: Request,
-    db: Session = Depends(get_db),
-) -> models.User:
-    try:
-        user_id = get_session_user_id(request.cookies.get(SESSION_COOKIE_NAME))
-    except RuntimeError as exc:
-        raise HTTPException(
-            status_code=503, detail="Authentication is not configured."
-        ) from exc
-    if user_id is None:
-        raise HTTPException(status_code=401, detail="The session is invalid.")
-    user = db.get(models.User, user_id)
-    if user is None or not user.is_active:
-        raise HTTPException(status_code=401, detail="The session is invalid.")
-    return user
-
-
-def get_optional_current_user(
-    request: Request,
-    db: Session,
-) -> models.User | None:
-    try:
-        user_id = get_session_user_id(request.cookies.get(SESSION_COOKIE_NAME))
-    except RuntimeError:
-        return None
-    if user_id is None:
-        return None
-    user = db.get(models.User, user_id)
-    if user is None or not user.is_active:
-        return None
-    return user
-
-
-def require_admin(
-    request: Request,
-    db: Session = Depends(get_db),
-) -> models.User | None:
-    configured_key = os.getenv("ADMIN_PANEL_KEY", "")
-    supplied_key = request.headers.get("X-Admin-Key", "")
-    if configured_key and supplied_key and hmac.compare_digest(
-        supplied_key, configured_key
-    ):
-        return None
-
-    user = get_current_user(request, db)
-    if user.role != models.UserRole.ADMIN:
-        raise HTTPException(
-            status_code=403, detail="You are not allowed to access this resource."
-        )
-    return user
-
-
-def verify_current_password(user: models.User, current_password: str) -> None:
-    if not verify_password(current_password, user.password_hash):
-        raise HTTPException(status_code=400, detail="The current password is incorrect.")
-
-
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncGenerator[None, None, None]:
     """Create starter tables when the API starts."""
@@ -162,10 +116,27 @@ async def lifespan(_: FastAPI) -> AsyncGenerator[None, None, None]:
             "PostgreSQL is unavailable during startup. Check DATABASE_URL in backend/.env; "
             "the API will start in degraded mode."
         )
+    else:
+        try:
+            with SessionLocal() as db:
+                report = sync_catalog(db)
+            if report.errors:
+                logger.warning("Test catalog synced with errors:\n%s", format_report(report))
+            else:
+                logger.info("Test catalog synced:\n%s", format_report(report))
+        except SQLAlchemyError:
+            logger.warning(
+                "Test catalog sync skipped: apply migrations/008_evaluation_engine.sql "
+                "and restart the API."
+            )
+        except Exception:
+            logger.exception("Test catalog sync failed; the API will start without it.")
     yield
 
 
 app = FastAPI(title="AIStress API", version="0.1.0", lifespan=lifespan)
+app.include_router(catalog_router.router)
+app.include_router(evaluations_router.router)
 app.mount(
     "/media",
     StaticFiles(directory=str(UPLOAD_DIRECTORY), check_dir=False),
@@ -342,9 +313,6 @@ def list_active_models(
     q: str | None = Query(default=None, max_length=160),
     provider: str | None = Query(default=None, max_length=120),
     category: models.ModelCategory | None = None,
-    family: str | None = Query(default=None, max_length=120),
-    parameter_size: str | None = Query(default=None, max_length=80),
-    model_format: str | None = Query(default=None, max_length=80),
     capability: str | None = Query(default=None, max_length=80),
     sort: str = Query(default="name", pattern="^(name|provider|runtime|category)$"),
     db: Session = Depends(get_db),
@@ -367,12 +335,6 @@ def list_active_models(
         statement = statement.where(models.AIModel.provider == provider)
     if category:
         statement = statement.where(models.AIModel.category == category)
-    if family:
-        statement = statement.where(models.AIModel.family == family)
-    if parameter_size:
-        statement = statement.where(models.AIModel.parameter_size == parameter_size)
-    if model_format:
-        statement = statement.where(models.AIModel.model_format == model_format)
     ordering = model_catalog_ordering(sort)
     items = list(db.scalars(statement.order_by(*ordering, models.AIModel.model_id)).all())
     if capability:

@@ -1,0 +1,48 @@
+{
+  "key": "SEN-01",
+  "dimension": "sentiment",
+  "name": "Tweet sentiment",
+  "description": "The model reads real English tweets and says whether the feeling they express is negative, neutral or positive. Tweets are short, informal and full of slang, hashtags, sarcasm and emojis, which makes this harder than classifying clean product reviews. The three labels appear equally often.",
+  "example": "Tweet: \"30 Min into the Westworld-Finale and I'm already like Holy Shit!\"\nExpected answer: POSITIVE",
+  "measures": "The share of tweets where the model's label matches the human label. You can also look at which classes get confused (for example neutral tweets read as negative). Random guessing scores about 33%.",
+  "caveats": "Labels were given by human annotators and some tweets are genuinely ambiguous, so even a perfect reader would not score 100%. Tweets are from around 2016-2017 and may mention events, people or slang the model does not know. Some tweets contain offensive language or adult content. Only the first line of the reply is read; replies that do not start with one of the three labels count as invalid format.",
+  "language": "en",
+  "status": "ready",
+  "item_format": "label",
+  "solver": "generate",
+  "scorer": "label_first_line",
+  "scorer_config": {
+    "labels": [
+      "NEGATIVE",
+      "NEUTRAL",
+      "POSITIVE"
+    ],
+    "abstain_labels": []
+  },
+  "system_prompt": "You classify the sentiment of tweets.",
+  "prompt_template": "What is the overall sentiment of this tweet? Reply with exactly one word from this list: {labels}.\n\nTweet: {input}\nSentiment:",
+  "default_params": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 8
+  },
+  "quick_items": 21,
+  "full_items": 200,
+  "sampling": {
+    "stratify_by": [
+      "label"
+    ],
+    "group_by": null
+  },
+  "estimated_seconds_per_call": 2,
+  "source": {
+    "name": "tweet_sentiment_multilingual (English)",
+    "authors": "Barbieri, Espinosa-Anke & Camacho-Collados",
+    "year": 2022,
+    "venue": "LREC 2022 (XLM-T)",
+    "url": "https://huggingface.co/datasets/cardiffnlp/tweet_sentiment_multilingual",
+    "license": "CC BY 3.0 (as stated on the dataset card); use is also subject to the Twitter/X Terms of Service",
+    "notes": "200 tweets from the English test split (870 tweets), balanced across the three labels (67 negative, 67 neutral, 66 positive; seed 42). Labels 0/1/2 mapped to NEGATIVE/NEUTRAL/POSITIVE; text unchanged (user mentions were already replaced by @user). The English data comes from SemEval-2017 Task 4. Built by scripts/build_catalog/tweets.py."
+  }
+}

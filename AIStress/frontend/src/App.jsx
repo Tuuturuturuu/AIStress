@@ -6,6 +6,7 @@ import { useAuth } from './useAuth.js'
 import './App.css'
 
 const AdminPanel = lazy(() => import('./AdminPanel.jsx'))
+const BatchRunPage = lazy(() => import('./evaluations/BatchRunPage.jsx'))
 const EvaluationsPage = lazy(() => import('./EvaluationsPage.jsx'))
 const LoginPage = lazy(() => import('./LoginPage.jsx'))
 const ModelsPage = lazy(() => import('./ModelsPage.jsx'))
@@ -46,10 +47,13 @@ function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
         <Route path="/sign-in" element={<RegisterPage />} />
         <Route path="/models" element={<ModelsPage />} />
-        <Route path="/evaluations" element={<EvaluationsPage />} />
+        {/* Public pages that show a guest preview when logged out. */}
         <Route path="/results" element={<ResultsPage />} />
+        <Route path="/results/:batchId" element={<ResultsPage />} />
+        <Route path="/evaluations" element={<EvaluationsPage />} />
         <Route element={<RequireUser />}>
           <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/evaluations/:batchId" element={<BatchRunPage />} />
         </Route>
         <Route path="/admin-panel" element={<AdminPanel />} />
         <Route path="*" element={<Navigate to="/login" replace />} />

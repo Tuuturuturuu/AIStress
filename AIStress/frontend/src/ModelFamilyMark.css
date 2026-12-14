@@ -1,0 +1,31 @@
+/* Model family monogram (see modelFamilies.js for the colors). */
+
+.family-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--fam-border, var(--color-border));
+  border-radius: var(--radius-sm);
+  background: var(--fam-bg, var(--color-surface-muted));
+  color: var(--fam-fg, var(--color-muted));
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
+.family-mark--sm {
+  width: 24px;
+  height: 24px;
+  font-size: 0.75rem;
+}
+
+.family-mark--lg {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  font-size: 1.0625rem;
+}

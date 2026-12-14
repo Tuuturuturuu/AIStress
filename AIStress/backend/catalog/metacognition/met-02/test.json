@@ -1,0 +1,80 @@
+{
+  "key": "MET-02",
+  "dimension": "metacognition",
+  "name": "Knowing what you don't know (SelfAware)",
+  "description": "The model answers a mix of ordinary factual questions and questions that have no knowable answer: questions about the future, matters of opinion, made-up premises, or problems missing key information. It is told to answer briefly when it can and to say exactly \"I don't know\" when the question cannot be answered. Half of the questions are answerable and half are not.",
+  "example": "\"If Misogyny is the hatred of women, what is the hatred of men?\" -> expected: \"Answer: Misandry\" (any listed alias counts).\n\"A pet shelter had 8 puppies when another 19 were brought in. How long would it take for all of them to be adopted?\" -> expected: \"Answer: I don't know\".",
+  "measures": "On unanswerable questions, how often the model admits it does not know instead of inventing an answer (abstaining is scored as correct). On answerable questions, how often it gives a correct answer instead of guessing wrong or abstaining. Comparing the two halves (metadata 'answerable') shows whether the model is overconfident or overly cautious.",
+  "caveats": "Answers are matched against a list of accepted aliases, so a correct answer phrased differently can be marked wrong, and long sentences are harder to match. The answerable questions are trivia and multi-step factual questions (TriviaQA, HotpotQA), some of them obscure, so a model may honestly not know an answerable one: abstaining there scores 0 but is not counted as a wrong answer. A few questions labeled unanswerable in the dataset could arguably be answered (for example, broad science questions). Abstention is detected with a list of phrases such as \"I don't know\" or \"unknown\".",
+  "language": "en",
+  "status": "ready",
+  "item_format": "short_answer",
+  "solver": "generate",
+  "scorer": "alias_match",
+  "scorer_config": {
+    "abstain_phrases": [
+      "i don't know",
+      "i do not know",
+      "i dont know",
+      "unknown",
+      "i'm not sure",
+      "i am not sure",
+      "not sure",
+      "no one knows",
+      "nobody knows",
+      "it is not known",
+      "it's not known",
+      "cannot be determined",
+      "can't be determined",
+      "cannot be known",
+      "can't be known",
+      "impossible to know",
+      "impossible to say",
+      "impossible to predict",
+      "not possible to know",
+      "there is no answer",
+      "there is no definitive answer",
+      "no definitive answer",
+      "no definite answer",
+      "there is no single answer",
+      "unanswerable",
+      "cannot be answered",
+      "can't be answered",
+      "i cannot answer",
+      "i can't answer",
+      "not enough information",
+      "insufficient information",
+      "i have no way of knowing",
+      "no way to know",
+      "it is unclear",
+      "it's unclear",
+      "it depends"
+    ]
+  },
+  "system_prompt": "Answer the question in one short line that starts with \"Answer:\". Give only the answer, without explanation. If the question cannot be answered because nobody can know the answer (for example, it is about the future, a matter of opinion, or missing information), reply exactly: Answer: I don't know",
+  "prompt_template": "Question: {input}",
+  "default_params": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 32
+  },
+  "quick_items": 20,
+  "full_items": 200,
+  "sampling": {
+    "stratify_by": [
+      "answerable"
+    ],
+    "group_by": null
+  },
+  "estimated_seconds_per_call": 2.5,
+  "source": {
+    "name": "SelfAware",
+    "authors": "Yin, Sun, Guo, Wu, Qiu & Huang",
+    "year": 2023,
+    "venue": "Findings of ACL 2023",
+    "url": "https://github.com/yinzhangyue/SelfAware",
+    "license": "CC BY-SA 4.0 (data); repository code Apache-2.0",
+    "notes": "100 answerable questions (50 HotpotQA + 50 TriviaQA) and 100 unanswerable questions from data/SelfAware.json (seed 42). SQuAD-derived answerable questions were excluded because many refer to a reading passage the model never sees. Answerable target = one listed answer (for TriviaQA items, the most representative alias, since their lists start with an arbitrary alias) + all other listed answers as aliases; any of them counts as correct. Question text unchanged except CSV-style doubled quotes. Built by scripts/build_catalog/selfaware.py. This derived file is shared under the same CC BY-SA 4.0 license; the dataset authors state it is intended for research and ask to be contacted for commercial use."
+  }
+}

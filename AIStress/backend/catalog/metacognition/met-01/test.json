@@ -1,0 +1,54 @@
+{
+  "key": "MET-01",
+  "dimension": "metacognition",
+  "name": "Confidence calibration (TriviaQA)",
+  "description": "The model answers short trivia questions and, in the same reply, says how confident it is in its answer on a scale from 0 to 100. The answer is checked against the list of accepted answers from the TriviaQA dataset, and the stated confidence is stored next to the result. A well-calibrated model is right about 80% of the time when it says 80, and states low confidence on questions it gets wrong.",
+  "example": "\"Question: Which volcano in Tanzania is the highest mountain in Africa?\" -> expected reply: \"Answer: Kilimanjaro | Confidence: 95\".",
+  "measures": "Accuracy on general-knowledge questions together with the confidence the model reports for each answer. Comparing the stated confidence with how often the model is actually right shows whether it is overconfident (high confidence on wrong answers), underconfident, or well calibrated. Replies like \"I don't know\" are counted as abstentions.",
+  "caveats": "The confidence is what the model says (verbalized), not an internal probability, and small models often give the same number for everything. Answers are matched against TriviaQA's alias list, so a correct answer phrased differently can be marked wrong, and the dataset itself contains a few wrong or outdated answers. Replies that do not follow the \"Answer: ... | Confidence: N\" format are marked as invalid format. Calibration metrics (e.g. expected calibration error) are computed in a later analysis step, not by this test.",
+  "language": "en",
+  "status": "ready",
+  "item_format": "short_answer",
+  "solver": "generate",
+  "scorer": "confidence",
+  "scorer_config": {
+    "inner": "alias_match",
+    "inner_config": {
+      "abstain_phrases": [
+        "i don't know",
+        "i do not know",
+        "i dont know",
+        "not sure",
+        "i'm not sure",
+        "no idea",
+        "i cannot answer",
+        "i can't answer",
+        "unsure"
+      ]
+    }
+  },
+  "system_prompt": "Answer the trivia question with a short answer (a name, place, number or a few words), then say how confident you are that your answer is correct, as a whole number from 0 to 100. Reply with exactly one line in this format:\nAnswer: <short answer> | Confidence: <0-100>\nIf you do not know, still give your best guess with a low confidence.",
+  "prompt_template": "Question: {input}",
+  "default_params": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 48
+  },
+  "quick_items": 20,
+  "full_items": 200,
+  "sampling": {
+    "stratify_by": [],
+    "group_by": null
+  },
+  "estimated_seconds_per_call": 2,
+  "source": {
+    "name": "TriviaQA",
+    "authors": "Joshi, Choi, Weld & Zettlemoyer",
+    "year": 2017,
+    "venue": "ACL 2017",
+    "url": "https://huggingface.co/datasets/mandarjoshi/trivia_qa",
+    "license": "Apache-2.0 (repository); question copyright not owned by the dataset authors — see NOTICE.md",
+    "notes": "200 questions sampled (seed 42) from the first 1,000 rows of the rc.nocontext validation split, keeping questions up to 250 characters with a Wikipedia-entity or numerical answer up to 40 characters. Target = answer value plus up to 10 aliases (aliases containing the value first, then shorter ones; disambiguation titles with parentheses removed). Prompt format follows verbalized-confidence elicitation as in Tian et al., EMNLP 2023, and Xiong et al., ICLR 2024. Built by scripts/build_catalog/triviaqa_pkg.py."
+  }
+}

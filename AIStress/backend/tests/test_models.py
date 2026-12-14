@@ -126,7 +126,7 @@ def test_public_catalog_filters_only_active_models(db_session: Session) -> None:
     public_list = api_call("GET", "/api/models")
     filtered = api_call(
         "GET",
-        "/api/models?provider=qwen&parameter_size=7B&capability=tools",
+        "/api/models?provider=qwen&capability=tools",
     )
     hidden_detail = api_call("GET", f"/api/models/{inactive.model_id}")
 

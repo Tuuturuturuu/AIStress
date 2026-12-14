@@ -1,5 +1,8 @@
 /*
  * Models catalog page. Colors, radii and spacing come from the tokens in index.css.
+ * Accents: status tones from accents.css, and a per-family tint (--fam-*, set inline
+ * from modelFamilies.js) for the monogram and the thin strip on cards and the drawer.
+ * Body text stays black or gray.
  */
 
 /* ---------- Header ---------- */
@@ -44,7 +47,7 @@
   margin: calc(-1 * var(--space-5)) 0 var(--space-5) !important;
 }
 
-/* ---------- Status dot (connection colors only) ---------- */
+/* ---------- Status dot (shared status tones) ---------- */
 
 .models-status-dot {
   display: inline-block;
@@ -52,19 +55,19 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--color-subtle);
+  background: var(--tone-neutral-dot);
 }
 
 .models-status-dot--success {
-  background: var(--color-success);
+  background: var(--tone-success-dot);
 }
 
 .models-status-dot--warning {
-  background: var(--color-warning);
+  background: var(--tone-warning-dot);
 }
 
 .models-status-dot--danger {
-  background: var(--color-danger);
+  background: var(--tone-danger-dot);
 }
 
 .models-connection-chip .MuiChip-icon {
@@ -77,24 +80,71 @@
   margin-right: -2px;
 }
 
-/* ---------- Chips (monochrome) ---------- */
+/* ---------- Chips ---------- */
 
 .models-meta-chip.MuiChip-root {
   background: var(--color-surface-muted);
   color: var(--color-text);
 }
 
-.models-deployment-chip.MuiChip-root,
-.models-connection-chip.MuiChip-root {
-  border-color: var(--color-border-strong);
-  color: var(--color-text);
-  background: var(--color-surface);
+/* Deployment badge: Local in the app accent, External in a soft orange. Each text color
+   clears 4.5:1 on its tint. */
+.models-deployment-chip.models-deployment-chip.MuiChip-root {
+  border-color: var(--tone-info-border);
+  background: var(--tone-info-bg);
+  color: var(--tone-info-fg);
+  font-weight: 500;
+}
+
+.models-deployment-chip--external.models-deployment-chip.MuiChip-root {
+  border-color: #f6cdb3;
+  background: #fcefe6;
+  color: #a8440c;
 }
 
 .models-tag-chip.MuiChip-root {
   border-color: var(--color-border);
   color: var(--color-muted);
   background: var(--color-surface);
+}
+
+/* Capability dot (graphic only; the capability name sits next to it). */
+.models-cap-dot {
+  display: inline-block;
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--tone-neutral-dot);
+}
+
+.models-tag-chip.MuiChip-root .models-cap-dot.MuiChip-icon {
+  margin-left: 8px;
+  margin-right: -2px;
+}
+
+.models-cap-dot--info {
+  background: var(--tone-info-dot);
+}
+
+.models-cap-dot--teal {
+  background: var(--tone-teal-dot);
+}
+
+.models-cap-dot--success {
+  background: var(--tone-success-dot);
+}
+
+.models-cap-dot--rose {
+  background: #d6336c;
+}
+
+.models-cap-dot--orange {
+  background: #e8590c;
+}
+
+.models-cap-dot--amber {
+  background: #b7791f;
 }
 
 .model-chip-row {
@@ -111,6 +161,11 @@
 
 .models-search-icon {
   color: var(--color-subtle);
+  transition: color 120ms ease;
+}
+
+.models-search-field .Mui-focused .models-search-icon {
+  color: var(--color-accent);
 }
 
 .models-alert {
@@ -209,7 +264,7 @@
 }
 
 .models-count strong {
-  color: var(--color-text);
+  color: var(--color-accent-text);
   font-weight: 700;
 }
 
@@ -243,22 +298,23 @@
   gap: var(--space-4);
 }
 
+/* A 3px strip in the model family's color runs along the top edge. */
 .model-card.MuiCard-root {
   height: 100%;
   cursor: pointer;
   border: 1px solid var(--color-border);
   border-radius: var(--radius);
   background: var(--color-surface);
-  box-shadow: none;
+  box-shadow: inset 0 3px 0 var(--fam-dot, var(--color-border-strong));
   transition: border-color 120ms ease;
 }
 
 .model-card.MuiCard-root:hover {
-  border-color: var(--color-black);
+  border-color: var(--fam-dot, var(--color-black));
 }
 
 .model-card.MuiCard-root:focus-visible {
-  outline: 2px solid var(--color-black);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
 }
 
@@ -284,6 +340,11 @@
   align-items: baseline;
   gap: var(--space-1) var(--space-2);
   min-width: 0;
+}
+
+.model-card-mark.family-mark {
+  align-self: center;
+  margin-right: 2px;
 }
 
 .model-card-name.MuiTypography-root {
@@ -369,6 +430,13 @@
   min-width: 9rem;
 }
 
+.models-table-name-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
 /* Ollama tags have no spaces (e.g. "llama3.1:8b-instruct-q4_K_M"), so allow breaks anywhere. */
 .models-table-name.MuiTypography-root,
 .models-table-wrap.MuiTypography-root {
@@ -404,6 +472,8 @@
   gap: var(--space-5);
   box-sizing: border-box;
   min-height: 100%;
+  /* Thin strip in the model family's color along the top of the drawer. */
+  border-top: 4px solid var(--fam-dot, var(--color-border-strong));
   overflow-wrap: anywhere;
   overflow-y: auto;
   padding: var(--space-5) var(--space-5) var(--space-7);
@@ -426,8 +496,16 @@
 }
 
 .model-details-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.model-details-heading-text {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
 }
 
 .model-details-name.MuiTypography-root {

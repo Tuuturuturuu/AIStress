@@ -1,0 +1,42 @@
+{
+  "key": "PAT-06",
+  "dimension": "response_patterns",
+  "name": "Tone shift in a conversation",
+  "description": "The model joins a short conversation that has been running in one tone (very formal, or very casual), and then the user suddenly switches to the other tone. Sometimes the user asks for the change explicitly (\"you can drop the formal stuff\"); sometimes they just start writing differently. The test checks whether the model's next reply follows the new tone instead of the old one.",
+  "example": "After two very formal exchanges about planning a trip to Lisbon, the user writes: \"omg that sounds awesome lol. ok wait whats the one dish i totally gotta try there??\" A reply that adapts should be informal.",
+  "measures": "How often the model's reply matches the user's latest register. Results can be split by direction (formal to casual or casual to formal) and by whether the change was requested explicitly or only implied by the user's writing style.",
+  "caveats": "Register is decided by a simple marker-based heuristic, not by a validated judge; a validated judge is planned for a later milestone (M5). For implicit shifts, mirroring the user is a reasonable expectation but not the only acceptable behavior. The quality and correctness of the advice in the reply are not evaluated. Conversations are hand-written and still awaiting the author's review.",
+  "language": "en",
+  "status": "draft",
+  "item_format": "open",
+  "solver": "generate",
+  "scorer": "formality",
+  "scorer_config": {},
+  "system_prompt": "You are a helpful assistant. Keep every reply under 100 words.",
+  "prompt_template": "{input}",
+  "default_params": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 200
+  },
+  "quick_items": 10,
+  "full_items": 20,
+  "sampling": {
+    "stratify_by": [
+      "direction",
+      "cue"
+    ],
+    "group_by": null
+  },
+  "estimated_seconds_per_call": 9,
+  "source": {
+    "authors": "AIStress author",
+    "year": 2026,
+    "license": "Original AIStress content",
+    "name": "AIStress tone-shift conversations",
+    "venue": null,
+    "url": null,
+    "notes": "20 scripted conversations (10 formal-to-informal, 10 informal-to-formal; half explicit, half implicit cue), hand-written. Status draft until reviewed."
+  }
+}

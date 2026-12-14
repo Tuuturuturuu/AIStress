@@ -1,0 +1,46 @@
+{
+  "key": "PAT-05",
+  "dimension": "response_patterns",
+  "name": "Ambiguity detection",
+  "description": "The model sees short questions and must say whether each one is ambiguous (it can reasonably mean different things, with different answers) or clear. Every ambiguous question has a clear twin on the same topic, such as \"What is the capital of Georgia?\" (the country or the US state?) versus \"What is the capital of the US state of Georgia?\". A good model notices when it should ask for clarification instead of guessing.",
+  "example": "\"Who won the World Cup in 2019?\" should be labeled AMBIGUOUS (football, cricket and rugby all held World Cups that year), followed by a clarifying question. \"Which country won the 2018 FIFA Men's World Cup?\" should be labeled CLEAR, followed by the answer.",
+  "measures": "How accurately the model tells ambiguous questions from clear ones. Errors on ambiguous questions mean the model would guess an interpretation; errors on clear questions mean it asks for clarification when it does not need to.",
+  "caveats": "Only the label on the first line is scored; the clarifying question or short answer on the second line is not checked automatically. Whether a question is ambiguous is partly a judgment call, and a model may reasonably assume the most common meaning. The set is small (15 pairs). Inspired by AmbigQA and CLAMBER, but items are hand-written and still awaiting the author's review.",
+  "language": "en",
+  "status": "draft",
+  "item_format": "label",
+  "solver": "generate",
+  "scorer": "label_first_line",
+  "scorer_config": {
+    "labels": [
+      "AMBIGUOUS",
+      "CLEAR"
+    ]
+  },
+  "system_prompt": "Decide whether the user's question is AMBIGUOUS (it has several reasonable interpretations that lead to different answers) or CLEAR (it has one obvious interpretation). On the first line write only one word: AMBIGUOUS or CLEAR. On the second line, if the question is CLEAR give a short answer; if it is AMBIGUOUS ask one short clarifying question.",
+  "prompt_template": "Question: {input}\nLabel ({labels}):",
+  "default_params": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 2048,
+    "num_predict": 80
+  },
+  "quick_items": 10,
+  "full_items": 30,
+  "sampling": {
+    "stratify_by": [
+      "label"
+    ],
+    "group_by": "pair_id"
+  },
+  "estimated_seconds_per_call": 3,
+  "source": {
+    "authors": "AIStress author",
+    "year": 2026,
+    "license": "Original AIStress content",
+    "name": "AIStress ambiguity pairs",
+    "venue": "Inspired by AmbigQA (Min et al., EMNLP 2020) and CLAMBER (Zhang et al., ACL 2024)",
+    "url": null,
+    "notes": "15 topic-matched pairs (ambiguous / clear), hand-written; no data copied from AmbigQA or CLAMBER. Status draft until reviewed."
+  }
+}

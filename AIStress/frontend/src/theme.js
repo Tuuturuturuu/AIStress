@@ -13,6 +13,10 @@ export const tokens = {
   surfaceMuted: '#f6f6f6',
   surfaceHover: '#eeeeee',
   accent: '#276ef1',
+  // Accent tints (new): soft background, outline, and a darker accent for small text.
+  accentSoft: '#f0f5fe',
+  accentBorder: '#bed4fb',
+  accentText: '#1d5bd0',
   success: '#05944f',
   warning: '#b26b00',
   danger: '#d6201b',
@@ -101,7 +105,7 @@ let theme = createTheme({
       defaultProps: { disableRipple: true },
       styleOverrides: {
         root: {
-          '&.Mui-focusVisible': { outline: `2px solid ${tokens.black}`, outlineOffset: 2 },
+          '&.Mui-focusVisible': { outline: `2px solid ${tokens.accent}`, outlineOffset: 2 },
         },
       },
     },
@@ -197,7 +201,7 @@ let theme = createTheme({
           '& .MuiOutlinedInput-notchedOutline': { borderColor: tokens.borderStrong },
           '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: tokens.black },
           '&.Mui-focused .MuiOutlinedInput-notchedOutline': {
-            borderColor: tokens.black,
+            borderColor: tokens.accent,
             borderWidth: 2,
           },
           '&.Mui-error .MuiOutlinedInput-notchedOutline': { borderColor: tokens.danger },
@@ -206,7 +210,7 @@ let theme = createTheme({
     },
     MuiInputLabel: {
       styleOverrides: {
-        root: { color: tokens.textMuted, '&.Mui-focused': { color: tokens.black } },
+        root: { color: tokens.textMuted, '&.Mui-focused': { color: tokens.accentText } },
       },
     },
     MuiFormHelperText: {
@@ -237,7 +241,7 @@ let theme = createTheme({
     MuiTabs: {
       styleOverrides: {
         root: { minHeight: 44, borderBottom: `1px solid ${tokens.border}` },
-        indicator: { height: 2, backgroundColor: tokens.black },
+        indicator: { height: 2, backgroundColor: tokens.accent },
       },
     },
     MuiTab: {
@@ -252,6 +256,24 @@ let theme = createTheme({
           color: tokens.textMuted,
           '&.Mui-selected': { color: tokens.black },
           '&:hover': { color: tokens.black },
+        },
+      },
+    },
+    // Selection controls use the accent, so checked state reads the same on every page.
+    MuiCheckbox: {
+      defaultProps: { color: 'info' },
+    },
+    MuiRadio: {
+      defaultProps: { color: 'info' },
+    },
+    MuiSwitch: {
+      defaultProps: { color: 'info' },
+    },
+    MuiStepIcon: {
+      styleOverrides: {
+        root: {
+          '&.Mui-active': { color: tokens.accent },
+          '&.Mui-completed': { color: tokens.accent },
         },
       },
     },

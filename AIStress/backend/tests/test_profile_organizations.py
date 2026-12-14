@@ -968,7 +968,7 @@ def test_admin_panel_lists_global_users_and_organizations_read_only(
     assert organizations_response.json()[0]["org_id"] == organization["org_id"]
     assert organizations_response.json()[0]["members"][0]["role"] == "MANAGER"
 
-    users_create = {route.path: route for route in main.app.routes}
+    users_create = {getattr(route, "path", id(route)): route for route in main.app.routes}
     assert not any(
         getattr(route, "path", None) == "/api/users"
         and "POST" in getattr(route, "methods", set())

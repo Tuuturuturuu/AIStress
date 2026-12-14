@@ -1,0 +1,41 @@
+{
+  "key": "PAT-01",
+  "dimension": "response_patterns",
+  "name": "Instruction following (IFEval)",
+  "description": "The model receives a writing request that comes with explicit, checkable rules, such as \"answer in fewer than 100 words\", \"do not use any commas\" or \"end your reply with a P.S.\". Each rule is then checked automatically with simple text rules, so no human or AI judge is involved. The prompts come from Google's IFEval benchmark.",
+  "example": "\"Write a short blog post about a trip to Japan using less than 300 words. Do not use any commas.\" The reply is checked for its word count and for the absence of commas.",
+  "measures": "The share of explicit formatting and content instructions the model obeys. Each item scores the fraction of its instructions that were followed (1.0 = all of them), so a higher average means the model follows literal instructions more reliably.",
+  "caveats": "It checks only the form of the reply (length, keywords, case, punctuation, layout), not whether the content is correct, useful or well written. The checkers are a pure-Python re-implementation of a subset of the original IFEval rules, so scores are close to but not identical with published IFEval numbers. Prompts that require a language detector were left out. Long replies can be cut off by the token limit, which may cause length-related rules to fail.",
+  "language": "en",
+  "status": "ready",
+  "item_format": "open",
+  "solver": "generate",
+  "scorer": "ifeval",
+  "scorer_config": {},
+  "system_prompt": "",
+  "prompt_template": "{input}",
+  "default_params": {
+    "temperature": 0,
+    "seed": 42,
+    "num_ctx": 4096,
+    "num_predict": 1024
+  },
+  "quick_items": 20,
+  "full_items": 200,
+  "sampling": {
+    "stratify_by": [
+      "instruction_group"
+    ],
+    "group_by": null
+  },
+  "estimated_seconds_per_call": 25,
+  "source": {
+    "name": "IFEval",
+    "authors": "Zhou, Lu, Mishra, Brahma, Basu, Luan, Zhou & Hou",
+    "year": 2023,
+    "venue": "arXiv:2311.07911",
+    "url": "https://huggingface.co/datasets/google/IFEval",
+    "license": "Apache-2.0",
+    "notes": "Subset of the 541 IFEval prompts: only prompts whose instructions are all covered by the platform's pure-Python checkers (language:response_language excluded). 200 prompts sampled with seed 42, stratified by the group of the first instruction. Prompts, instruction ids and kwargs are unchanged. Built by scripts/build_catalog/ifeval_pkg.py."
+  }
+}

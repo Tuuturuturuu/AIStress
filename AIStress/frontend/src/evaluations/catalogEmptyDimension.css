@@ -1,0 +1,12 @@
+/* Active dimensions with no visible test yet: listed in the catalog, but muted. */
+.catalog-group-row.is-empty .catalog-group-name,
+.catalog-group-row.is-empty .catalog-group-meta {
+  opacity: 0.6;
+}
+
+.catalog-empty-group-row .MuiTableCell-root {
+  color: var(--color-subtle);
+  font-size: 0.8125rem;
+  font-style: italic;
+  padding-left: 48px;
+}

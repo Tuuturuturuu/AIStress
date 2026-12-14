@@ -1,0 +1,39 @@
+# Keep LF line endings on every platform. Catalog content hashes are computed over the raw
+# bytes of test.json and items.jsonl, so a CRLF checkout on Windows would change them.
+* text=auto eol=lf
+
+*.py text eol=lf
+*.sql text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
+*.csv text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+
+AIStress/backend/catalog/** text eol=lf
+
+# Upstream source texts are stored byte-for-byte (pg1661.txt ships with CRLF and its SHA-256
+# is checked by gen_needle.py), so Git never converts them.
+AIStress/backend/scripts/build_catalog/sources/** -text
+
+# Windows-only scripts keep CRLF.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary files
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.pdf binary

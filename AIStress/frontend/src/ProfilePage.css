@@ -1,4 +1,8 @@
-/* Profile / account settings page. Colors and spacing come from index.css tokens. */
+/*
+ * Profile / account settings page. Colors and spacing come from index.css tokens.
+ * Each section carries a tone class from accents.css (--tone-fg/-bg/-border/-dot) for its
+ * nav icon and header icon; body text stays black or gray.
+ */
 
 .profile-layout {
   display: grid;
@@ -31,8 +35,8 @@
 }
 
 .profile-nav--vertical .MuiTab-root {
-  align-items: flex-start;
-  justify-content: center;
+  align-items: center;
+  justify-content: flex-start;
   max-width: none;
   min-height: 40px;
   padding: var(--space-2) var(--space-3);
@@ -49,10 +53,38 @@
 .profile-nav--vertical .MuiTab-root.Mui-selected {
   font-weight: 700;
   color: var(--color-text);
-  background: var(--color-surface-muted);
+  background: var(--tone-bg, var(--color-surface-muted));
+  /* Marker on the left edge of the current section, in the section's tone. */
+  box-shadow: inset 2px 0 0 var(--tone-dot, var(--color-accent));
+}
+
+/* Section icons (both nav layouts). Tinted in the section's tone; graphics only. */
+.profile-nav .MuiTab-root.MuiTab-labelIcon {
+  min-height: 40px;
+  gap: var(--space-2);
+}
+
+.profile-nav .MuiTab-root .MuiTab-icon.profile-nav-icon {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--tone-dot, var(--color-subtle));
+}
+
+.profile-nav:not(.profile-nav--vertical) .MuiTab-root.MuiTab-labelIcon {
+  min-height: 48px;
 }
 
 /* ---------- Panel header ---------- */
+
+.profile-panel-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.profile-panel-header-text {
+  min-width: 0;
+}
 
 .profile-panel-header .section-title {
   margin-bottom: var(--space-1);
@@ -60,6 +92,20 @@
 
 .profile-panel-header .muted {
   max-width: 640px;
+}
+
+/* Small tinted icon tile next to the section title. */
+.profile-section-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--tone-border, var(--color-border));
+  border-radius: var(--radius);
+  background: var(--tone-bg, var(--color-surface-muted));
+  color: var(--tone-fg, var(--color-muted));
 }
 
 /* ---------- Flat bordered cards ---------- */
@@ -164,6 +210,14 @@
   font-size: 1.375rem;
 }
 
+/* Initials circle in the soft accent tint (6:1 text contrast). */
+.profile-avatar--initials.MuiAvatar-root {
+  border: 1px solid var(--color-accent-border);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-text);
+  font-weight: 700;
+}
+
 .profile-card-block .profile-description {
   margin-top: var(--space-4);
   color: var(--color-text);
@@ -200,6 +254,22 @@
 .profile-row-text {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+.profile-row-main--top {
+  align-items: flex-start;
+}
+
+.profile-row-main--top .family-mark {
+  margin-top: 2px;
+}
+
+/* Ollama models table: family monogram next to the model name. */
+.profile-model-cell {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
 }
 
 .profile-row-actions {

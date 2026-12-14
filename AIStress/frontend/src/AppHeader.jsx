@@ -21,6 +21,7 @@ import PersonOutlineIcon from '@mui/icons-material/PersonOutlined'
 import LogoutIcon from '@mui/icons-material/Logout'
 import AdminPanelSettingsOutlinedIcon from '@mui/icons-material/AdminPanelSettingsOutlined'
 import { AccountIcon } from './AppIcons.jsx'
+import RunningIndicator from './RunningIndicator.jsx'
 import { useAuth } from './useAuth.js'
 import './AppHeader.css'
 
@@ -114,6 +115,8 @@ function AppHeader({ apiStatus }) {
                 </Button>
               </>
             )}
+
+            {user && <RunningIndicator key={user.user_id} userId={user.user_id} />}
 
             {user && (
               <Tooltip title="Account">
