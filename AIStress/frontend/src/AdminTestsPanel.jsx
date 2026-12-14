@@ -43,6 +43,7 @@ const numericParams = [
   { key: 'seed', label: 'Seed', min: 0, max: null, integer: true, step: 1, hint: 'Whole number, 0 or more.' },
   { key: 'num_ctx', label: 'Context window (tokens)', min: 512, max: 32768, integer: true, step: 512, hint: '512–32,768.' },
   { key: 'num_predict', label: 'Max response tokens', min: 1, max: 4096, integer: true, step: 1, hint: '1–4,096.' },
+  { key: 'repetitions', label: 'Repetitions', min: 1, max: 5, integer: true, step: 1, hint: '1–5. Each item runs this many times, with seeds seed, seed+1, and so on.' },
 ]
 
 function validateParam(field, text) {
@@ -492,7 +493,7 @@ function TestEditDialog({ test, adminKey, onClose, onSaved }) {
   const save = async (event) => {
     event.preventDefault()
     if (hasErrors) return
-    // Keep overrides this form does not manage (for example, repetitions).
+    // Keep any override this form does not manage (for example, one added in the database).
     const nextOverrides = { ...overrides }
     numericParams.forEach((field) => {
       const text = String(params[field.key]).trim()

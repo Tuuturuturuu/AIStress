@@ -80,6 +80,8 @@ class PreviewTestOut(BaseModel):
     key: str
     name: str
     items_selected: int
+    # Times each selected item runs (seed, seed+1, ...); calls_per_model includes it.
+    repetitions: int = 1
     calls_per_model: int
     estimated_seconds_per_model: float
     # Likely range around the estimate (average over the selected models).
@@ -805,6 +807,7 @@ def preview_evaluation(
                 "key": test_plan.test.key,
                 "name": test_plan.test.name,
                 "items_selected": len(test_plan.items),
+                "repetitions": test_plan.repetitions,
                 "calls_per_model": test_plan.calls_per_model,
                 "estimated_seconds_per_model": round(per_model[0] / model_count, 1),
                 "estimated_seconds_low": round(per_model[1] / model_count, 1),

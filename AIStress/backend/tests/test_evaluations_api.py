@@ -274,12 +274,12 @@ def test_preview_makes_no_writes(world: World, ollama_up: None) -> None:
     assert small["available"] is False and small["supports_thinking"] is False
     assert "not installed" in small["warnings"][0]
     mcq, labels = data["tests"]
-    assert (mcq["items_selected"], mcq["calls_per_model"]) == (5, 10)
+    assert (mcq["items_selected"], mcq["repetitions"], mcq["calls_per_model"]) == (5, 2, 10)
     # No measurements yet: the catalog's 2 s per call scaled by model size
     # (tiny:1b × 0.15, small:3b × 0.2), averaged over the two models.
     assert mcq["estimated_seconds_per_model"] == pytest.approx((3.0 + 4.0) / 2)
     # The challenge solver makes two calls per item.
-    assert (labels["items_selected"], labels["calls_per_model"]) == (2, 4)
+    assert (labels["items_selected"], labels["repetitions"], labels["calls_per_model"]) == (2, 1, 4)
     assert data["total_calls"] == (10 + 4) * 2
     # 7 (mcq) + 2.8 (challenge) + 3 s model load per model.
     assert data["estimated_seconds"] == pytest.approx(3.0 + 4.0 + 1.2 + 1.6 + 6.0)
@@ -598,6 +598,44 @@ def test_repetitions_get_distinct_seeds(world: World) -> None:
         assert parameters["seed"] == 100 + repeat_index
     snapshot = world.db.scalar(select(models.Evaluation.config_snapshot))
     assert snapshot["tests"][0]["params"]["seed"] == 100
+
+
+def test_admin_repetitions_override_scales_preview_and_executions(
+    world: World, ollama_up: None
+) -> None:
+    # Repetitions and seed set by the admin as the test's default parameters.
+    world.mcq.param_overrides = {"repetitions": 3, "seed": 50}
+    world.db.commit()
+
+    preview = api_call("POST", "/api/evaluations/preview", payload=world.body(),
+                       cookie=world.alice_cookie)
+    assert preview.status_code == 200, preview.text
+    data = preview.json()
+    (mcq,) = data["tests"]
+    assert (mcq["items_selected"], mcq["repetitions"], mcq["calls_per_model"]) == (5, 3, 15)
+    assert data["total_calls"] == 15
+    # 2 s per call × 0.15 (1b model) × 15 executions, plus 3 s model load.
+    assert mcq["estimated_seconds_per_model"] == pytest.approx(4.5)
+    assert data["estimated_seconds"] == pytest.approx(4.5 + 3.0)
+
+    created = world.create()
+    assert created["total_executions"] == 15
+    rows = world.db.execute(
+        select(models.Execution.item_id, models.Execution.repeat_index,
+               models.Execution.parameters)
+    ).all()
+    per_item: dict[int, list[int]] = {}
+    for item_id, repeat_index, parameters in rows:
+        assert parameters["seed"] == 50 + repeat_index
+        per_item.setdefault(item_id, []).append(repeat_index)
+    assert len(per_item) == 5
+    assert all(sorted(repeats) == [0, 1, 2] for repeats in per_item.values())
+    snapshot = world.db.scalar(select(models.Evaluation.config_snapshot))
+    assert snapshot["tests"][0]["params"]["repetitions"] == 3
+
+    # A per-run value still takes precedence over the admin default.
+    again = world.create(params={str(world.mcq.test_id): {"repetitions": 1}})
+    assert again["total_executions"] == 5
 
 
 def test_create_rejects_too_many_executions(world: World, monkeypatch) -> None:

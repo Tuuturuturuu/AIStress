@@ -637,6 +637,10 @@ def test_admin_can_patch_tests_with_validation(db_session: Session, catalog_dir:
         {"is_active": None},
         {"param_overrides": {"top_k": 1}},
         {"param_overrides": {"temperature": 3}},
+        {"param_overrides": {"repetitions": 0}},
+        {"param_overrides": {"repetitions": 6}},
+        {"param_overrides": {"repetitions": 2.5}},
+        {"param_overrides": {"repetitions": True}},
         {"unexpected": 1},
     ):
         assert api_call("PATCH", path, payload=payload, admin_key=ADMIN_KEY).status_code == 422
@@ -660,6 +664,13 @@ def test_admin_can_patch_tests_with_validation(db_session: Session, catalog_dir:
     assert body["param_overrides"] == {"temperature": 0.7, "repetitions": 2}
     assert body["default_params"]["temperature"] == 0.7
     assert body["default_params"]["num_predict"] == 8
+    assert body["default_params"]["repetitions"] == 2
+    # Leaving a field out of the overrides goes back to the test's default.
+    cleared = api_call(
+        "PATCH", path, payload={"param_overrides": {"temperature": 0.7}}, admin_key=ADMIN_KEY
+    ).json()
+    assert cleared["param_overrides"] == {"temperature": 0.7}
+    assert cleared["default_params"]["repetitions"] == 1
     assert api_call("PATCH", "/api/admin/tests/9999", payload={}, admin_key=ADMIN_KEY).status_code == 404
 
     cookie = create_account("user@example.com")

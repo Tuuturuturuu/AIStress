@@ -130,6 +130,7 @@ def seed(
     item_count: int = 3,
     rate_limit_ms: int = 0,
     status: EvalStatus = EvalStatus.EN_COLA,
+    repetitions: int = 1,
 ) -> int:
     """Create a user, an Ollama model, one test and a queued evaluation. Returns eval_id."""
     resolved = {"temperature": 0.0, "seed": 7, "num_ctx": 2048, "num_predict": 8,
@@ -180,13 +181,16 @@ def seed(
         )
         db.add(evaluation)
         db.flush()
-        # Insert in reverse to check the worker orders by item position.
+        # Insert in reverse to check the worker orders by item position and repetition.
         for item in reversed(items):
             messages = render_messages(definition, runner.item_payload(item))
-            db.add(models.Execution(
-                eval_id=evaluation.eval_id, test_id=test.test_id, item_id=item.item_id,
-                prompt=last_user_text(messages), messages=messages, parameters=resolved,
-            ))
+            for repeat_index in reversed(range(repetitions)):
+                db.add(models.Execution(
+                    eval_id=evaluation.eval_id, test_id=test.test_id, item_id=item.item_id,
+                    repeat_index=repeat_index, prompt=last_user_text(messages),
+                    messages=messages,
+                    parameters=runner.repeat_params(resolved, repeat_index),
+                ))
         db.commit()
         return evaluation.eval_id
 
@@ -230,6 +234,28 @@ def run(factory, client, **kwargs) -> bool:
 
 
 # --------------------------------------------------------------------------- tests
+
+
+def test_repetitions_run_each_item_with_consecutive_seeds(session_factory) -> None:
+    eval_id = seed(session_factory, item_count=2, params={"repetitions": 3, "seed": 100},
+                   repetitions=3)
+    client = FakeClient()
+
+    assert run(session_factory, client) is True
+
+    rows = executions(session_factory, eval_id)
+    assert len(rows) == 6
+    assert all(row.status == ExecStatus.TERMINADA for row in rows)
+    assert all(row.parameters["seed"] == 100 + row.repeat_index for row in rows)
+    # One Ollama call per repetition, item by item, with seed + repeat_index.
+    prompts = [row.prompt for row in rows]
+    first, second = sorted(set(prompts), key=prompts.index)
+    assert [(last_user_text(c["messages"]), c["options"]["seed"]) for c in client.calls] == [
+        (first, 100), (first, 101), (first, 102),
+        (second, 100), (second, 101), (second, 102),
+    ]
+    assert all("repetitions" not in c["options"] for c in client.calls)
+    assert len(results(session_factory)) == 6
 
 
 def test_happy_path_stores_responses_results_and_snapshot(session_factory) -> None:

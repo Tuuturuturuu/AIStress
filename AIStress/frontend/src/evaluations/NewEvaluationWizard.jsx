@@ -816,7 +816,14 @@ function ReviewStep({ preview, name, mode, onRetry }) {
                   <Typography variant="body2" fontWeight={600}>{test.name}</Typography>
                   <Typography variant="caption">{test.key}</Typography>
                 </TableCell>
-                <TableCell align="right" className="eval-numeric">{test.items_selected}</TableCell>
+                <TableCell align="right" className="eval-numeric">
+                  {test.items_selected}
+                  {test.repetitions > 1 && (
+                    <Typography variant="caption" component="div" className="eval-nowrap">
+                      × {test.repetitions} repetitions
+                    </Typography>
+                  )}
+                </TableCell>
                 <TableCell align="right" className="eval-numeric">{test.calls_per_model}</TableCell>
                 <TableCell align="right" className="eval-nowrap" title={rangeHint(test) ?? undefined}>
                   {formatDuration(test.estimated_seconds_per_model)}
