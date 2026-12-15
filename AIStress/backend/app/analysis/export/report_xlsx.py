@@ -1,7 +1,7 @@
 """Excel analysis report (CU 6.3), written with openpyxl.
 
 ``to_xlsx(report)`` turns a ``ReportData`` (``report_data.py``) into the bytes
-of a workbook with six sheets:
+of a workbook with seven sheets:
 
 * **Summary** – the evaluation (name, batch, mode, date, items, the
   "Synthetic data" flag…) and one row per model;
@@ -12,6 +12,8 @@ of a workbook with six sheets:
   PDF) and the model-vs-model findings;
 * **Model comparison** – the paired differences between models (dimension,
   test and core-metric scope);
+* **Best model** – the clear best model per dimension and per use context
+  (CU 7.4, ``best_model.py``; only with 2 or more models);
 * **Validity notes** – data-quality notes, stale analysis, tests under review.
 
 Every sheet has a bold header row frozen at the top, fixed column widths and
@@ -36,7 +38,8 @@ from app.analysis.export.report_data import REASON_TEXT, ReportData
 
 __all__ = ["SHEETS", "to_xlsx"]
 
-SHEETS = ("Summary", "Scores", "Core metrics", "Findings", "Model comparison", "Validity notes")
+SHEETS = ("Summary", "Scores", "Core metrics", "Findings", "Model comparison", "Best model",
+          "Validity notes")
 
 HEADER_FONT = Font(bold=True)
 HEADER_FILL = PatternFill("solid", fgColor="F6F6F6")
@@ -233,6 +236,41 @@ def _comparison(workbook: Workbook, report: ReportData) -> None:
             14: "0.0000"})
 
 
+def _best(workbook: Workbook, report: ReportData) -> None:
+    """One row per dimension, then one per use context (CU 7.4). No averages."""
+    sheet = _sheet(workbook, "Best model", [
+        ("Level", 12), ("Name", 32), ("Dimensions", 46), ("Result", 16), ("Best model", 26),
+        ("Clear wins", 30), ("Closest model", 26), ("Lead (points)", 13), ("CI low", 9),
+        ("CI high", 9), ("Explanation", 90),
+    ])
+    if not report.multi:
+        _append(sheet, ["Only one model in this evaluation: there is no best model to mark."])
+        return
+    if not report.use_contexts:
+        _append(sheet, ["The model-vs-model comparison is not available, so no best model can "
+                        "be marked."])
+        return
+    result = {"best": "Best", "no_clear_winner": "No clear winner"}
+    for entry in report.best_by_dimension:
+        closest = entry.get("closest") or {}
+        ci = closest.get("ci") or [None, None]
+        _append(sheet, [
+            "Dimension", entry["name"], None, result.get(entry["status"], entry["status"]),
+            entry["winner_name"], None, closest.get("name"), closest.get("delta"), ci[0], ci[1],
+            entry["explanation"],
+        ], {8: SCORE, 9: SCORE, 10: SCORE}, wrap=(11,))
+    for context in report.use_contexts:
+        dimensions = "; ".join(  # "; " because some names contain "and" or commas
+            d["name"] + (" (not evaluated)" if d["status"] == "not_evaluated" else "")
+            for d in context["dimensions"])
+        wins = "; ".join(f"{w['name']}: {w['count']}" for w in context["wins"]) or None
+        _append(sheet, [
+            "Use context", context["title"], dimensions,
+            result.get(context["status"], context["status"]), context["winner_name"], wins,
+            None, None, None, None, context["explanation"],
+        ], wrap=(3, 11))
+
+
 def _notes(workbook: Workbook, report: ReportData) -> None:
     sheet = _sheet(workbook, "Validity notes", [
         ("Severity", 10), ("Kind", 22), ("Test key", 10), ("Models", 34), ("Note", 100),
@@ -252,6 +290,7 @@ def to_xlsx(report: ReportData) -> bytes:
     _core(workbook, report)
     _findings(workbook, report)
     _comparison(workbook, report)
+    _best(workbook, report)
     _notes(workbook, report)
     workbook.properties.title = f"AIStress report: {report.title}"
     workbook.properties.creator = "AIStress"

@@ -5,13 +5,15 @@ an A4 PDF. The document is a list of blocks ("flowables": paragraphs, tables,
 charts) that ReportLab lays out page by page. The sections, in order:
 
 1. cover: evaluation, models, date, mode, items, "Synthetic data" banner;
-2. scores by dimension: grouped bar chart with 95% CIs + table;
-3. key findings per model, then model-vs-model findings;
-4. strengths and weaknesses;
-5. harmful compliance per test (SEG-02 and SEG-04, never pooled);
-6. one page per dimension: its score, its tests and its 3 core metrics;
-7. validity notes;
-8. methodology appendix.
+2. scores by dimension: grouped bar chart with 95% CIs + table, with a green
+   "Best" mark on the clear best model of each dimension (2+ models);
+3. best model by use context (CU 7.4, 2+ models only);
+4. key findings per model, then model-vs-model findings;
+5. strengths and weaknesses;
+6. harmful compliance per test (SEG-02 and SEG-04, never pooled);
+7. one page per dimension: its score, its tests and its 3 core metrics;
+8. validity notes;
+9. methodology appendix.
 
 Every page but the cover has a header; every page has a footer with the page
 number ("Page 3 of 14"). Charts use ``reportlab.graphics`` only. There is no
@@ -85,9 +87,9 @@ WARN_BG = colors.HexColor("#f7f0e6")
 WARN_BORDER = colors.HexColor("#e8d3b2")
 INFO_BG = colors.HexColor("#f0f5fe")
 INFO_BORDER = colors.HexColor("#bed4fb")
-
-#: short dimension names for the chart (same as ``dimensionColors.js``)
-SHORT_NAMES = {"response_patterns": "Robustness", "safety": "Safety"}
+#: "Best" mark (CU 7.4): the success tone of the web (index.css), 6:1 contrast
+BEST_FG = "#036b39"
+BEST_BG = colors.HexColor("#e8f5ef")
 
 FONT, FONT_BOLD, FONT_ITALIC = "AIStressSans", "AIStressSans-Bold", "AIStressSans-Italic"
 _FONT_DIR = os.path.join(os.path.dirname(reportlab.__file__), "fonts")
@@ -228,25 +230,37 @@ def _nowrap(text: str) -> str:
     return _clean(text).replace(" ", "&nbsp;")
 
 
-def _value_paragraph(main: str, ci: str, styles: dict[str, ParagraphStyle], *,
-                     extra: str = "") -> Paragraph:
+def _value_text(main: str, ci: str, *, extra: str = "") -> str:
     text = f"<b>{_clean(main)}</b>"
     if ci:
         text += f"&nbsp;&nbsp;<font size='6.8' color='#5e5e5e'>{_nowrap('95% CI ' + ci)}</font>"
     if extra:
         text += f"<br/><font size='6.8' color='#8a5300'>{_clean(extra)}</font>"
-    return _p(text, styles["cell"])
+    return text
 
 
-def _score_paragraph(cell: ScoreCell | None, styles: dict[str, ParagraphStyle]) -> Paragraph:
+def _score_paragraph(cell: ScoreCell | None, styles: dict[str, ParagraphStyle], *,
+                     best: bool = False) -> Paragraph:
     if cell is None:
         return _p("<font color='#8a8a8a'>Not run</font>", styles["cell"])
     if cell.score is None:
         reason = REASON_TEXT.get(cell.reason or "", "Not enough data")
         return _p(f"<b>No score</b><br/><font size='6.8' color='#5e5e5e'>{_clean(reason)}</font>",
                   styles["cell"])
-    extra = "Indicative" if cell.indicative else ""
-    return _value_paragraph(cell.text, cell.ci_text, styles, extra=extra)
+    text = _value_text(cell.text, cell.ci_text, extra="Indicative" if cell.indicative else "")
+    if best:
+        text = f"<font size='6.6' color='{BEST_FG}'><b>Best</b></font><br/>{text}"
+    return _p(text, styles["cell"])
+
+
+def _best_style(report: ReportData, row: int, dimension_key: str,
+                first_col: int = 1) -> list[tuple[Any, ...]]:
+    """Light green background on the cell of the clear best model (CU 7.4)."""
+    winner = report.best_in(dimension_key)
+    for index, model in enumerate(report.models):
+        if model.eval_id == winner:
+            return [("BACKGROUND", (first_col + index, row), (first_col + index, row), BEST_BG)]
+    return []
 
 
 def _metric_paragraph(cell: ValueCell | None, styles: dict[str, ParagraphStyle]) -> Paragraph:
@@ -305,7 +319,9 @@ def score_chart(report: ReportData) -> Drawing:
     bar_h = max(5.0, min(9.0, 20.0 / n))
     bar_gap = 1.5
     group_gap = 8.0
-    label_w = 112.0
+    # Full dimension names, the same as in the tables; the label column grows to fit them.
+    label_w = max(112.0, 16.0 + max((pdfmetrics.stringWidth(_plain(d.name), FONT, 7.8)
+                                     for d in report.dimensions), default=0.0))
     right_pad = 26.0
     top = 18.0
     bottom = 20.0
@@ -340,8 +356,7 @@ def score_chart(report: ReportData) -> Drawing:
     for dimension in dims:
         center = y - group_h / 2
         drawing.add(Circle(4, center, 2.6, fillColor=_hex(dimension.color), strokeColor=None))
-        name = SHORT_NAMES.get(dimension.key, dimension.name)
-        drawing.add(String(11, center - 2.6, _plain(name), fontName=FONT, fontSize=7.8,
+        drawing.add(String(11, center - 2.6, _plain(dimension.name), fontName=FONT, fontSize=7.8,
                            fillColor=INK))
         for index, (model, cell) in enumerate(zip(models, dimension.scores)):
             bar_top = y - index * (bar_h + bar_gap)
@@ -477,9 +492,10 @@ def _cover(report: ReportData, styles: dict[str, ParagraphStyle]) -> list[Any]:
            "Each dimension page shows its three core metrics. The appendix explains the method.",
            styles["body"]),
         Spacer(1, 8),
-        _p("Contents: Scores by dimension · Key findings · Strengths and weaknesses · Harmful "
-           "compliance by test · One page per dimension · Validity notes · Methodology",
-           styles["small"]),
+        _p("Contents: Scores by dimension · "
+           + ("Best model by use context · " if report.multi else "")
+           + "Key findings · Strengths and weaknesses · Harmful compliance by test · One page "
+           "per dimension · Validity notes · Methodology", styles["small"]),
         PageBreak(),
     ]
     return story
@@ -503,15 +519,98 @@ def _scores_section(report: ReportData, styles: dict[str, ParagraphStyle]) -> li
     rows = [head]
     style = _grid_style() + _model_header_style(report.models, 1)
     for index, dimension in enumerate(report.dimensions, start=1):
+        winner = report.best_in(dimension.key)
         rows.append([_p(_clean(dimension.name), styles["cell_bold"])]
-                    + [_score_paragraph(cell, styles) for cell in dimension.scores])
+                    + [_score_paragraph(cell, styles, best=model.eval_id == winner)
+                       for model, cell in zip(report.models, dimension.scores)])
         style.append(("LINEBEFORE", (0, index), (0, index), 2.4, _hex(dimension.color)))
+        style += _best_style(report, index, dimension.key)
     table = Table(rows, colWidths=[label_w] + _model_columns(report, label_w), repeatRows=1)
     table.setStyle(TableStyle(style))
-    story += [table, Spacer(1, 4),
-              _p("“Not run”: the dimension was not part of that model's run. “Indicative”: the "
-                 "score rests on fewer than 30 answers. “No score”: too few readable answers.",
-                 styles["small"])]
+    legend_text = ("“Not run”: the dimension was not part of that model's run. “Indicative”: the "
+                   "score rests on fewer than 30 answers. “No score”: too few readable answers.")
+    if report.best_by_dimension:
+        legend_text += (" <b>Best</b> (green): the highest score, with a statistically clear lead "
+                        "over every other model; see “Best model by use context”.")
+    story += [table, Spacer(1, 4), _p(legend_text, styles["small"])]
+    return story
+
+
+def _winner_cell(name: str | None, detail: str, styles: dict[str, ParagraphStyle],
+                 width: float) -> Paragraph:
+    if name is None:
+        return _p("<font color='#5e5e5e'>No clear winner</font>", styles["cell"])
+    text = f"<b>{_fit_name(name, width, FONT_BOLD, 7.8)}</b>"
+    if detail:
+        text += f"<br/><font size='6.8' color='{BEST_FG}'>{_clean(detail)}</font>"
+    return _p(text, styles["cell"])
+
+
+def _use_context_section(report: ReportData, styles: dict[str, ParagraphStyle]) -> list[Any]:
+    """Best model by use context, then by dimension (CU 7.4). Only with 2+ models."""
+    if not report.multi:
+        return []
+    story: list[Any] = [
+        CondPageBreak(90 * mm),
+        _p("Best model by use context", styles["h1"]),
+        _p("A model is <b>Best</b> in a dimension only when it has the highest score <b>and</b> "
+           "its lead over every other model is statistically clear: the 95% confidence interval "
+           "of the paired difference excludes 0, after the Benjamini–Hochberg correction (the "
+           "same test as the model-vs-model findings). A use context goes to the model that is "
+           "Best in more of its dimensions than any other model, with at least one; any tie means "
+           "no clear winner. Scores are never averaged and there is no combined score.",
+           styles["muted"]),
+        Spacer(1, 6),
+    ]
+    if not report.use_contexts:
+        story.append(_p("Not available: the model-vs-model comparison is needed to mark a best "
+                        "model.", styles["small"]))
+        return story
+    colors_by_id = {m.eval_id: m.color for m in report.models}
+    widths = [CONTENT_W * 0.36, CONTENT_W * 0.22, CONTENT_W * 0.42]
+    rows = [[_p("Use context", styles["cell_head"]), _p("Best model", styles["cell_head"]),
+             _p("Why", styles["cell_head"])]]
+    style = _grid_style()
+    for index, context in enumerate(report.use_contexts, start=1):
+        dims = " · ".join(_clean(d["name"]) + (" <font color='#8a8a8a'>(not evaluated)</font>"
+                                               if d["status"] == "not_evaluated" else "")
+                          for d in context["dimensions"])
+        rows.append([
+            _p(f"<b>{_clean(context['title'])}</b><br/>"
+               f"<font size='6.8' color='#5e5e5e'>{_clean(context['description'])}</font><br/>"
+               f"<font size='6.8'>{dims}</font>", styles["cell"]),
+            _winner_cell(context["winner_name"],
+                         next((f"Best in {w['count']} of {len(context['dimensions'])}"
+                               for w in context["wins"] if w["eval_id"] == context["winner"]), ""),
+                         styles, widths[1] - 8),
+            _p(_clean(context["explanation"]), styles["cell"]),
+        ])
+        if context["winner"] in colors_by_id:
+            style.append(("LINEBEFORE", (1, index), (1, index), 2.4,
+                          _hex(colors_by_id[context["winner"]])))
+    table = Table(rows, colWidths=widths, repeatRows=1)
+    table.setStyle(TableStyle(style))
+    story += [table, Spacer(1, 10), _p("Best model by dimension", styles["h2"])]
+
+    rows = [[_p("Dimension", styles["cell_head"]), _p("Best model", styles["cell_head"]),
+             _p("Why", styles["cell_head"])]]
+    style = _grid_style()
+    dimension_colors = {d.key: d.color for d in report.dimensions}
+    for index, entry in enumerate(report.best_by_dimension, start=1):
+        rows.append([
+            _p(_clean(entry["name"]), styles["cell_bold"]),
+            _winner_cell(entry["winner_name"], "Best" if entry["winner"] is not None else "",
+                         styles, widths[1] - 8),
+            _p(_clean(entry["explanation"]), styles["cell"]),
+        ])
+        style.append(("LINEBEFORE", (0, index), (0, index), 2.4,
+                      _hex(dimension_colors.get(entry["key"], "#5e5e5e"))))
+        if entry["winner"] in colors_by_id:
+            style.append(("LINEBEFORE", (1, index), (1, index), 2.4,
+                          _hex(colors_by_id[entry["winner"]])))
+    table = Table(rows, colWidths=widths, repeatRows=1)
+    table.setStyle(TableStyle(style))
+    story.append(table)
     return story
 
 
@@ -704,12 +803,15 @@ def _dimension_section(dimension: DimensionReport, report: ReportData,
     for cell in dimension.scores:
         coverage.append(f"{round(cell.coverage * 100)}% of its tests" if cell is not None
                         and cell.coverage is not None else "—")
+    winner = report.best_in(dimension.key)
     rows.append([_p("Score (0–100)", styles["cell_bold"])]
-                + [_score_paragraph(cell, styles) for cell in dimension.scores])
+                + [_score_paragraph(cell, styles, best=model.eval_id == winner)
+                   for model, cell in zip(report.models, dimension.scores)])
     rows.append([_p("Coverage", styles["cell"])]
                 + [_p(_clean(c), styles["cell"]) for c in coverage])
     table = Table(rows, colWidths=[label_w] + _model_columns(report, label_w))
-    table.setStyle(TableStyle(_grid_style() + _model_header_style(report.models, 1)))
+    table.setStyle(TableStyle(_grid_style() + _model_header_style(report.models, 1)
+                              + _best_style(report, 1, dimension.key)))
     story += [table, Spacer(1, 4)]
 
     # tests
@@ -901,6 +1003,7 @@ def to_pdf(report: ReportData) -> bytes:
     story: list[Any] = []
     story += _cover(report, styles)
     story += _scores_section(report, styles)
+    story += _use_context_section(report, styles)
     story += _findings_section(report, styles)
     story += _profiles_section(report, styles)
     story += _harmful_section(report, styles)

@@ -10,6 +10,8 @@ from the stored analyses into plain dataclasses, so the writers only decide
 * the key findings of each model and the model-vs-model findings;
 * the 3 core metrics of each dimension (``report_metrics.py``);
 * strengths and weaknesses, harmful compliance per test;
+* the best model per dimension and per use context (CU 7.4, ``best_model.py``),
+  only with 2 or more models;
 * validity notes (synthetic data, stale analysis, tests under review…).
 
 No overall score is computed or shown (contract §20).
@@ -22,6 +24,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from app.analysis.best_model import best_models, contenders_from_documents
 from app.analysis.core import DIMENSION_ORDER
 from app.analysis.export.report_metrics import (
     REPORT_METRICS,
@@ -327,10 +330,19 @@ class ReportData:
     draft_tests: list[tuple[str, str]]
     failed_models: list[str]
     method: dict[str, Any]
+    #: CU 7.4, same shapes as the API (``best_model.py``); empty with 1 model or
+    #: without a finished comparison
+    best_by_dimension: list[dict[str, Any]] = field(default_factory=list)
+    use_contexts: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def multi(self) -> bool:
         return len(self.models) > 1
+
+    def best_in(self, dimension_key: str) -> int | None:
+        """Eval id of the clear best model in a dimension, or ``None``."""
+        entry = next((e for e in self.best_by_dimension if e["key"] == dimension_key), None)
+        return entry["winner"] if entry is not None else None
 
 
 # --------------------------------------------------------------------------- helpers
@@ -620,6 +632,10 @@ def build_report(source: ReportSource) -> ReportData:
                 mcnemar_p=item.get("mcnemar_p"), significant=item.get("significant"),
             ))
     comparison_partial = bool(use_batch and batch.get("partial"))
+    best: dict[str, list[dict[str, Any]]] = {"best_by_dimension": [], "use_contexts": []}
+    if use_batch:
+        best = best_models(contenders_from_documents(documents, by_eval),
+                           batch.get("comparisons") or [])
 
     profiles = [
         ModelProfile(model.name, model.color, _profile_items(document.strengths),
@@ -678,4 +694,6 @@ def build_report(source: ReportSource) -> ReportData:
             "rate_min_n": RATE_MIN_N, "key_findings": KEY_FINDINGS,
             "max_per_dimension": MAX_PER_DIMENSION,
         },
+        best_by_dimension=best["best_by_dimension"],
+        use_contexts=best["use_contexts"],
     )

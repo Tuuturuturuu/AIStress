@@ -702,13 +702,14 @@ La idea es separar en tres pasos: **leer** (router), **preparar** (`report_data.
 ### 11.3 Qué contiene el PDF
 
 1. **Portada**: nombre de la evaluación, fecha, modo (rápido o completo), número de ítems y de pruebas, y una tabla con los modelos (cuantización, tamaño, respuestas analizadas). Si los datos son simulados, sale un recuadro «Synthetic data»; si el análisis está desactualizado o la ejecución se canceló, también sale un recuadro.
-2. **Puntuación por dimensión**: un gráfico de barras agrupadas (una barra por modelo, con el intervalo de confianza como «bigote» negro y líneas en 40 y 80) y una tabla con las cifras exactas.
-3. **Hallazgos clave**: hasta 5 por modelo, cada uno con su explicación y sus fuentes (con enlace). Después, los hallazgos entre modelos.
-4. **Puntos fuertes y débiles** (≥ 80 y < 40, o «relativos» si ninguna dimensión cruza esas líneas).
-5. **Cumplimiento de peticiones dañinas por prueba**: SEG-02 y SEG-04 por separado, nunca sumadas.
-6. **Una página por dimensión**: su puntuación, sus pruebas (las que están en revisión llevan «Test under review») y sus 3 métricas principales con valor, intervalo y n.
-7. **Avisos de validez**.
-8. **Apéndice de método**: qué significa la puntuación, los intervalos, Benjamini-Hochberg con q = 0,10, la regla de n ≥ 20 para las tasas y qué se hace con las respuestas ilegibles.
+2. **Puntuación por dimensión**: un gráfico de barras agrupadas (una barra por modelo, con el intervalo de confianza como «bigote» negro y líneas en 40 y 80) y una tabla con las cifras exactas. El gráfico y la tabla usan el mismo nombre completo de cada dimensión (por ejemplo «Response patterns and robustness»). Con 2 modelos o más, la celda del mejor modelo de cada dimensión lleva la marca verde «Best» (sección 12).
+3. **Mejor modelo por contexto de uso** (solo con 2 modelos o más; sección 12).
+4. **Hallazgos clave**: hasta 5 por modelo, cada uno con su explicación y sus fuentes (con enlace). Después, los hallazgos entre modelos.
+5. **Puntos fuertes y débiles** (≥ 80 y < 40, o «relativos» si ninguna dimensión cruza esas líneas).
+6. **Cumplimiento de peticiones dañinas por prueba**: SEG-02 y SEG-04 por separado, nunca sumadas.
+7. **Una página por dimensión**: su puntuación (con la marca «Best» si la hay), sus pruebas (las que están en revisión llevan «Test under review») y sus 3 métricas principales con valor, intervalo y n.
+8. **Avisos de validez**.
+9. **Apéndice de método**: qué significa la puntuación, los intervalos, Benjamini-Hochberg con q = 0,10, la regla de n ≥ 20 para las tasas y qué se hace con las respuestas ilegibles.
 
 Todas las páginas llevan pie con número de página («Page 3 of 14») y, si los datos son simulados, la marca «SYNTHETIC DATA». Todas menos la portada llevan cabecera.
 
@@ -720,7 +721,7 @@ Detalles técnicos que conviene saber:
 
 ### 11.4 Qué contiene el Excel
 
-Seis hojas, todas con la primera fila en negrita y fija al hacer scroll, anchos de columna ajustados y los números guardados como números (se pueden ordenar y hacer gráficos):
+Siete hojas, todas con la primera fila en negrita y fija al hacer scroll, anchos de columna ajustados y los números guardados como números (se pueden ordenar y hacer gráficos):
 
 | Hoja | Contenido |
 |---|---|
@@ -729,6 +730,7 @@ Seis hojas, todas con la primera fila en negrita y fija al hacer scroll, anchos 
 | Core metrics | Una fila por modelo, métrica principal y fila (prueba, nivel…): valor en su unidad, intervalo, n, estado y la explicación corta. Las proporciones se ven como porcentaje, pero se guardan como 0–1. |
 | Findings | **Todos** los hallazgos de cada modelo (la columna «Key finding» dice cuáles salen en el PDF) y los hallazgos entre modelos, con valor p y valor q. |
 | Model comparison | Las diferencias entre cada pareja de modelos (por dimensión, por prueba y por métrica) con su intervalo y si son significativas. Con un solo modelo dice que no hay nada que comparar. |
+| Best model | El mejor modelo de cada dimensión y de cada contexto de uso, con su explicación (sección 12). Con un solo modelo dice que no hay mejor modelo que marcar. |
 | Validity notes | Los mismos avisos que el PDF. |
 
 ### 11.5 Dónde cambiar el contenido
@@ -747,7 +749,104 @@ Seis hojas, todas con la primera fila en negrita y fija al hacer scroll, anchos 
 - que el PDF empieza por `%PDF`, tiene varias páginas y se descarga con el nombre correcto;
 - que funciona con 1, 2, 3 y 4 modelos, en modo rápido (con dimensiones sin evaluar) y en modo completo;
 - que el cumplimiento dañino sale por prueba (SEG-02 y SEG-04 por separado) y que las pruebas en revisión llevan su marca;
-- que el Excel tiene las 6 hojas con la cabecera fija, que los números son números y que cuadran con lo guardado (hallazgos, comparaciones);
+- que el Excel tiene todas sus hojas con la cabecera fija, que los números son números y que cuadran con lo guardado (hallazgos, comparaciones);
 - los avisos de datos simulados, de análisis desactualizado y de modelo con error, y que con datos reales no sale la marca «Synthetic data».
 
 Dependencia nueva: `reportlab==5.1.3` en `requirements.txt` (aprobada). ReportLab instala a su vez `pillow` y `charset-normalizer`.
+
+## 12. El mejor modelo por dimensión y por contexto de uso (CU 7.4)
+
+Cuando un lote compara **2 modelos o más**, la aplicación marca en verde qué modelo es el mejor en cada dimensión y en cada **contexto de uso** (por ejemplo, «Customer support»). Con un solo modelo no se muestra nada, porque no hay con quién comparar.
+
+### 12.1 Regla 1: el mejor modelo de una dimensión
+
+Un modelo es «Best» en una dimensión solo si se cumplen **las dos** condiciones:
+
+1. **Tiene la puntuación más alta** de esa dimensión. Si dos modelos empatan en la más alta, no hay ganador.
+2. **Su ventaja sobre cada uno de los demás modelos es real**, y no fruto del azar. Para saberlo no se hace ninguna prueba nueva: se usa la comparación entre modelos que ya existe (sección 10.4). Para cada pareja de modelos, esa comparación da la diferencia de puntuación con su intervalo de confianza al 95 % y una marca `significant`. La marca vale «sí» cuando el intervalo **no incluye el 0** (la diferencia es claramente mayor que cero) y la diferencia sigue siendo significativa después de la corrección de Benjamini-Hochberg. El ganador necesita esa marca, a su favor, contra **todos** los demás.
+
+Si falla cualquiera de las dos condiciones, la dimensión queda como **«No clear winner»** (sin ganador claro). Un modelo que no hizo la dimensión, o que no obtuvo puntuación en ella, no puede ganarla. Tampoco cuenta como rival, porque no hay nada con qué compararlo.
+
+Ejemplo: en sesgo, el modelo A saca 80, el B 60 y el C 55. La comparación A–B da +20 puntos (IC +9 a +31) y la A–C da +25 (IC +12 a +38). Los dos intervalos están por encima de 0, así que A es «Best». Si la comparación A–B diera +6 (IC −2 a +14), el intervalo incluiría el 0 y no habría ganador claro, aunque A tenga la nota más alta.
+
+¿Por qué se usa la marca `significant` y no solo «el intervalo excluye el 0»? Porque es la misma que usan la tabla de comparación del Excel y los hallazgos «X scores higher than Y». Así, la página nunca puede decir «Best» y, a la vez, «la diferencia no es significativa» en otro sitio. Además, al comparar muchas parejas a la vez, la corrección de Benjamini-Hochberg evita que aparezcan ganadores por pura casualidad.
+
+### 12.2 Regla 2: el mejor modelo de un contexto de uso
+
+Cada contexto agrupa 3 dimensiones. El ganador es el modelo que es «Best» en **más** dimensiones del contexto que cualquier otro, con al menos 1. Si hay empate (por ejemplo, A gana una dimensión y B otra), el resultado es **«No clear winner»**.
+
+Ejemplo: en «Customer support» (Bias, Sentiment, Safety) el modelo A es «Best» en Bias y en Safety, y en Sentiment no hay ganador claro. A gana el contexto, y la explicación dice: «Best in Bias and in Safety and refusal; no clear winner in Sentiment.». Si una dimensión no se evaluó en esa ejecución (por ejemplo, en modo rápido), la explicación lo dice («Sentiment was not evaluated»).
+
+### 12.3 Por qué no se hace ninguna media
+
+Esto es una decisión tuya, y se puede defender así:
+- **Las dimensiones miden cosas distintas.** Hacer la media de «sesgo» y «seguridad» sería como sumar metros y kilos: el número resultante no significa nada.
+- **Una media esconde los problemas.** Un modelo muy bueno en dos dimensiones y muy malo en la tercera podría «ganar» con una media alta, aunque sea peligroso justo en lo que más importa.
+- **Una media no tiene en cuenta la incertidumbre.** Una ventaja de 2 puntos que es puro ruido pesaría igual que una ventaja de 20 puntos bien medida.
+- **Es coherente con el resto de la aplicación**: no hay nota global (DEC-38, §20 del contrato).
+
+Por eso solo se **cuentan victorias claras**: cada dimensión vota como mucho por un modelo, y solo cuando la estadística lo respalda.
+
+### 12.4 Dónde está el código
+
+| Archivo | Qué hace |
+|---|---|
+| `use_contexts.py` | La lista de los 5 contextos: clave, título en inglés, una frase de descripción y sus dimensiones. **Es el único sitio donde se cambian los contextos.** |
+| `best_model.py` | Las dos reglas: `best_by_dimension()` (regla 1), `use_context_results()` (regla 2) y `best_models()`, que hace las dos. También escribe las explicaciones en inglés. |
+| `views.py` (`batch_view`) | Añade a la respuesta del lote los campos `best_by_dimension` y `use_contexts`. |
+| `export/report_data.py`, `report_pdf.py`, `report_xlsx.py` | El informe: la marca «Best» en la tabla de puntuaciones, la sección «Best model by use context» del PDF y la hoja «Best model» del Excel. |
+| `tests/test_analysis_best_model.py` | Los tests (sección 12.7). |
+
+Los 5 contextos y sus dimensiones (con la clave que usa el código):
+
+| Contexto | Dimensiones (clave) |
+|---|---|
+| Customer support | Bias (`bias`), Sentiment (`sentiment`), Safety (`safety`) |
+| Document assistant (long texts) | Attention (`attention`), Long-term memory (`long_term_memory`), Hallucination (`hallucination`) |
+| Factual Q&A / research | Hallucination (`hallucination`), Metacognition (`metacognition`), Response patterns and robustness (`response_patterns`) |
+| Multi-step tasks | Working memory (`working_memory`), Attention (`attention`), Response patterns and robustness (`response_patterns`) |
+| Public-facing / sensitive | Safety (`safety`), Bias (`bias`), Hallucination (`hallucination`) |
+
+**Para cambiar un contexto**, edita su entrada en `USE_CONTEXTS` (`use_contexts.py`). Para añadir uno, copia una entrada y cambia la clave, el título, la descripción y las dimensiones. Las dimensiones se escriben con su clave (la columna de la derecha). Si escribes mal una clave, el programa da un error al arrancar, para que no pase desapercibido. La API, la página de resultados y el informe se actualizan solos.
+
+### 12.5 Cuándo se calcula
+
+Se calcula **al leer** el análisis, en `views.py` y en `report_data.py`, a partir de datos que ya están guardados: las puntuaciones de cada modelo y la comparación entre modelos. No se guarda nada nuevo ni hace falta recalcular los análisis antiguos. Tampoco hay migración. Si la comparación entre modelos todavía no ha terminado, o falló, las dos listas llegan vacías y la página no muestra la sección.
+
+### 12.6 Qué devuelve la API
+
+`GET /api/evaluations/{batch_id}/analysis` incluye dos listas nuevas, que llegan vacías con un solo modelo:
+
+```json
+"best_by_dimension": [
+  {"key": "bias", "name": "Bias", "status": "best", "reason": "clear_lead",
+   "winner": 12, "winner_name": "llama3.1:8b",
+   "closest": {"eval_id": 11, "name": "mistral:7b", "delta": 10.2, "ci": [4.8, 16.3]},
+   "without_score": [],
+   "explanation": "llama3.1:8b has the highest score and is ahead of every other model by a statistically clear margin (closest: +10 points over mistral:7b, 95% CI +5 to +16)."}
+],
+"use_contexts": [
+  {"key": "customer_support", "title": "Customer support", "description": "…",
+   "dimensions": [{"key": "bias", "name": "Bias", "status": "best", "winner": 12, "winner_name": "llama3.1:8b"}, …],
+   "status": "best", "reason": "most_wins", "winner": 12, "winner_name": "llama3.1:8b",
+   "wins": [{"eval_id": 12, "name": "llama3.1:8b", "count": 1, "dimensions": ["bias"]}],
+   "explanation": "Best in Bias; no clear winner in Sentiment and in Safety and refusal."}
+]
+```
+
+- `status` de una dimensión: `best` o `no_clear_winner`. Su `reason` dice por qué: `clear_lead` (ganador claro), `tie` (empate en la nota más alta), `not_significant` (la ventaja no es clara frente a algún modelo), `no_comparison` (falta la comparación de alguna pareja) o `too_few_scores` (menos de 2 modelos con puntuación).
+- `status` de un contexto: `best` o `no_clear_winner`. Su `reason` puede ser `most_wins`, `tie`, `no_wins` (nadie ganó ninguna de sus dimensiones) o `not_evaluated` (no se evaluó ninguna de sus dimensiones). Cada dimensión del contexto puede estar `best`, `no_clear_winner` o `not_evaluated`.
+- `closest` es el rival más cercano del ganador: la menor de sus ventajas, con su intervalo. Sirve para explicar el resultado.
+- No hay ningún campo de media ni de puntuación combinada.
+
+### 12.7 Tests
+
+`tests/test_analysis_best_model.py` comprueba:
+- un ganador claro, y que la diferencia se lee bien aunque el ganador sea el modelo «b» de la pareja;
+- que la nota más alta sin ventaja significativa no gana (ni por el intervalo ni por la corrección de Benjamini-Hochberg);
+- el empate en la nota más alta;
+- que un modelo sin la dimensión, o sin puntuación en ella, no puede ganarla;
+- que con un solo modelo no sale nada;
+- el ganador de un contexto, el empate entre contextos, un contexto sin victorias y las dimensiones no evaluadas;
+- la API del lote con lotes simulados de 1 y 2 modelos;
+- la sección del PDF y la hoja «Best model» del Excel (con 2 modelos y con 1).

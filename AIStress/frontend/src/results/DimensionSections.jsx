@@ -2,7 +2,7 @@
 // (CU 6.5), then one collapsible section per dimension with its 3 core metrics as cards.
 //
 //   DimensionSections   filter row + list of sections
-//   DimensionSection    header (score per model, tests) + validity notes + cards
+//   DimensionSection    header (score per model with the "Best" mark, tests) + validity notes + cards
 //   CoreMetricCard      value, CI, band, one-line meaning, draft chip and a small chart
 //   MetricChart         picks the chart a core metric asks for (coreMetrics.js → chart)
 
@@ -31,6 +31,12 @@ export function DraftChip() {
       <span className="rm-draft-chip" tabIndex={0}>Test under review</span>
     </Tooltip>
   )
+}
+
+// Small green "Best" tag (CU 7.4): the clear best model of a dimension or use case. It is
+// text, not only color, so it also reads without color.
+export function BestMark({ children = 'Best' }) {
+  return <span className="results-best-mark">{children}</span>
 }
 
 export function BandChip({ band }) {
@@ -179,6 +185,7 @@ function DimensionSection({ section, models, open, onToggle, testFilter }) {
                     <strong className="results-num">{formatScore(score.value)}</strong>
                     {score.ci && <span className="rm-section-ci results-num">{formatInterval({ low: score.ci[0], high: score.ci[1] }, 'score')}</span>}
                     <span className="visually-hidden">{multi ? ` ${models[index].name}` : ''} out of 100</span>
+                    {score.best && <BestMark />}
                   </>
                 ) : (
                   <span className="rm-section-noscore">No score</span>

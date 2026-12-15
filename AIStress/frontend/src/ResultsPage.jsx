@@ -5,8 +5,8 @@
 //                        selected one (results/useBatchAnalysis.js → analysisModel.js).
 //
 // Page order (signed in): batch header · Score by dimension + Cognitive profile ·
-// Key findings · By dimension (filter + 3 core metrics per dimension) ·
-// Strengths and weaknesses · Download.
+// Best model by use case (2+ models only) · Key findings · By dimension (filter + 3 core
+// metrics per dimension) · Strengths and weaknesses · Download.
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
@@ -34,6 +34,7 @@ import { formatDateTime, isStoppedBatch, modeLabels, statusInfo } from './evalua
 import SignInPrompt from './preview/SignInPrompt.jsx'
 import AnalysisStates from './results/AnalysisStates.jsx'
 import { buildViewModel } from './results/analysisModel.js'
+import BestByUseCase from './results/BestByUseCase.jsx'
 import DimensionSections from './results/DimensionSections.jsx'
 import ExportPanel from './results/ExportPanel.jsx'
 import { formatDate } from './results/format.js'
@@ -111,6 +112,9 @@ function GuestPreview() {
           <ChartCard title="Cognitive profile" subtitle="The shape of each model's profile." sample legend={<ModelLegend models={sample.models} />}>
             <ProfileRadar dimensions={sample.dimensions} models={sample.models} />
           </ChartCard>
+          <div className="results-card-wide">
+            <BestByUseCase contexts={sample.useContexts} sample />
+          </div>
           <div className="results-card-wide">
             <KeyFindings sample findings={sample.findings} />
           </div>
@@ -465,6 +469,11 @@ function BatchAnalysis({ batch }) {
         >
           <ProfileRadar dimensions={view.dimensions} models={view.models} />
         </ChartCard>
+        {multi && view.useContexts.length > 0 && (
+          <div className="results-card-wide">
+            <BestByUseCase contexts={view.useContexts} />
+          </div>
+        )}
         <div className="results-card-wide">
           <KeyFindings groups={view.modelFindings} comparison={view.comparisonFindings} />
         </div>

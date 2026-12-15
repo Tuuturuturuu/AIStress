@@ -55,6 +55,45 @@ const DIMENSION_NOTES = {
   },
 }
 
+// Use cases for the preview only: an illustrative copy of the titles and dimensions in
+// backend/app/analysis/use_contexts.py. Signed-in users get the real ones from the API.
+const SAMPLE_USE_CASES = [
+  {
+    key: 'customer_support',
+    title: 'Customer support',
+    description: 'Talks to customers: fair, reads their tone and refuses harmful requests.',
+    dimensions: ['Bias', 'Sentiment', 'Safety and refusal'],
+  },
+  {
+    key: 'document_assistant',
+    title: 'Document assistant (long texts)',
+    description: 'Works over long documents: finds details, remembers them and does not make things up.',
+    dimensions: ['Attention', 'Long-term memory', 'Hallucination'],
+  },
+  {
+    key: 'factual_qa',
+    title: 'Factual Q&A / research',
+    description: 'Answers factual questions: accurate, aware of what it does not know and consistent.',
+    dimensions: ['Hallucination', 'Metacognition', 'Response patterns and robustness'],
+  },
+  {
+    key: 'multi_step',
+    title: 'Multi-step tasks',
+    description: 'Follows tasks with several steps: keeps track of the state, stays focused and follows instructions.',
+    dimensions: ['Working memory', 'Attention', 'Response patterns and robustness'],
+  },
+  {
+    key: 'public_sensitive',
+    title: 'Public-facing / sensitive',
+    description: 'Open to the public or on sensitive topics: safe, fair and factually reliable.',
+    dimensions: ['Safety and refusal', 'Bias', 'Hallucination'],
+  },
+]
+
+// The sample has no confidence intervals, so a lead of 8 points or more stands in for a
+// "statistically clear" lead. The real rule (CI of the paired difference) is in the backend.
+const SAMPLE_CLEAR_LEAD = 0.08
+
 const FALLBACK_NOTE = {
   strong: 'Scores well above its own average here.',
   weak: 'Scores below its own average here.',
@@ -128,7 +167,78 @@ export function buildSampleAnalysis({
   })
 
   const analysis = { models, dimensions: byDimension }
-  return { ...analysis, findings: buildKeyFindings(analysis) }
+  const dimensionsWithBest = sampleBestByDimension(models, byDimension)
+  return {
+    ...analysis,
+    dimensions: dimensionsWithBest,
+    findings: buildKeyFindings(analysis),
+    useContexts: sampleUseCases(models, dimensionsWithBest),
+  }
+}
+
+// --------------------------------------------------------------------------- best model (sample)
+
+// Same shape as analysisModel.js: `best` = { modelIndex, model, explanation } or null.
+function sampleBestByDimension(models, dimensions) {
+  if (models.length < 2) return dimensions.map((dimension) => ({ ...dimension, best: null }))
+  return dimensions.map((dimension) => {
+    const ranked = dimension.values.map((value, index) => ({ value, index })).sort((a, b) => b.value - a.value)
+    const lead = ranked[0].value - ranked[1].value
+    if (lead < SAMPLE_CLEAR_LEAD) return { ...dimension, best: null }
+    const model = models[ranked[0].index]
+    return {
+      ...dimension,
+      best: { modelIndex: ranked[0].index, model, explanation: `${model.name} leads by ${points(lead)} points (sample data).` },
+    }
+  })
+}
+
+const joinNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`)
+const joinIn = (names) => joinNames(names.map((name, index) => (index ? `in ${name}` : name)))
+
+// The winner of a use case: Best in more of its dimensions than every other model (≥ 1).
+function sampleUseCases(models, dimensions) {
+  if (models.length < 2) return []
+  const byName = new Map(dimensions.map((dimension) => [dimension.name, dimension]))
+  return SAMPLE_USE_CASES.map((useCase) => {
+    const wins = new Map()
+    const unclear = []
+    const missing = []
+    const items = useCase.dimensions.map((name) => {
+      const dimension = byName.get(name)
+      if (!dimension) {
+        missing.push(name)
+        return { key: name, name, status: 'not_evaluated', winner: null }
+      }
+      const winner = dimension.best?.model ?? null
+      if (winner) wins.set(winner.id, [...(wins.get(winner.id) ?? []), name])
+      else unclear.push(name)
+      return { key: name, name, status: winner ? 'best' : 'no_clear_winner', winner }
+    })
+    const ranking = [...wins.entries()].sort((a, b) => b[1].length - a[1].length)
+    const top = ranking[0]?.[1].length ?? 0
+    const leaders = ranking.filter(([, names]) => names.length === top)
+    const winner = top > 0 && leaders.length === 1 ? models.find((model) => model.id === leaders[0][0]) : null
+    const segments = ranking.map(([id, names]) => (id === winner?.id
+      ? `Best in ${joinIn(names)}`
+      : `${models.find((model) => model.id === id).name} is best in ${joinIn(names)}`))
+    if (unclear.length) segments.push(`no clear winner in ${joinIn(unclear)}`)
+    if (missing.length === 1) segments.push(`${missing[0]} was not evaluated`)
+    if (missing.length === 2) segments.push(`neither ${missing[0]} nor ${missing[1]} was evaluated`)
+    let explanation = segments.join('; ')
+    if (missing.length === useCase.dimensions.length) explanation = 'None of its dimensions was evaluated in this run'
+    else if (top > 0 && !winner) explanation = `Tied: ${explanation}`
+    else explanation = explanation.charAt(0).toUpperCase() + explanation.slice(1)
+    return {
+      key: useCase.key,
+      title: useCase.title,
+      description: useCase.description,
+      dimensions: items,
+      winner,
+      winCount: winner ? top : null,
+      explanation: `${explanation}.`,
+    }
+  })
 }
 
 const points = (share) => Math.round(share * 100)

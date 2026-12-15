@@ -290,9 +290,30 @@
   color: var(--color-subtle);
 }
 
-.results-bar-value.is-lead {
+/* CU 7.4: the clear best model of a dimension (success tone, 6:1 contrast). */
+.results-bar-value.is-best {
   font-weight: 700;
-  color: var(--color-text);
+  color: var(--tone-success-fg);
+}
+
+.results-bars.has-best .results-bars-plot {
+  margin-right: 64px;
+}
+
+.results-best-mark {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  padding: 1px 6px;
+  border: 1px solid var(--tone-success-border);
+  border-radius: 999px;
+  background: var(--tone-success-bg);
+  color: var(--tone-success-fg);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 .results-bars-end {
@@ -1665,4 +1686,100 @@
   font-size: 10.5px;
   font-weight: 600;
   fill: var(--color-text);
+}
+
+/* ---------- Best model by use case (CU 7.4) ---------- */
+
+.results-usecases-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results-usecase {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3) var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-top: 3px solid var(--winner, var(--color-border-strong));
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.results-usecase-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.results-usecase-description {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-muted);
+}
+
+.results-usecase-dims {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results-usecase-dims .results-dim-chip {
+  max-width: 100%;
+  height: auto;
+  min-height: 22px;
+  padding-block: 2px;
+  border-radius: 11px;
+  font-size: 0.6875rem;
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.results-usecase-dims .results-dim-chip.is-off {
+  border-style: dashed;
+  background: transparent;
+  color: var(--color-muted);
+}
+
+.results-usecase-winner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: auto;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+  font-size: 0.8125rem;
+}
+
+.results-usecase-winner .results-model-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.results-usecase-none {
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.results-usecase-why {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--color-muted);
+}
+
+.rm-section-score .results-best-mark {
+  align-self: center;
 }

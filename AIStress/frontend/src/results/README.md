@@ -23,6 +23,9 @@ mano: no se usa ninguna librería de gráficos.
   nota de validez en su lugar.
 - Los análisis de datos sintéticos llevan la etiqueta **"Synthetic data"**.
 - Solo se compara un modelo consigo mismo o modelo contra modelo (nunca con humanos).
+- **El "mejor modelo" (CU 7.4) lo decide el backend**, nunca la web
+  (`backend/app/analysis/best_model.py`; reglas en `backend/app/analysis/README.md`,
+  sección 12). Solo se muestra con 2 modelos o más y nunca se hace una media.
 
 ## Qué hace cada archivo
 
@@ -34,14 +37,15 @@ mano: no se usa ninguna librería de gráficos.
 | `analysisModel.js` | El adaptador. Convierte las respuestas de la API en un único objeto (`buildViewModel`) que los componentes solo tienen que pintar: modelos con su color, puntuaciones por dimensión, secciones con sus métricas, hallazgos, fortalezas, notas de validez… Ningún componente lee la API directamente. |
 | `coreMetrics.js` | El registro de las 27 métricas principales: título, explicación de una línea, formato, tests, de dónde sacar los números (`rows`), escala del eje y gráfico extra opcional (`chart`). **Es el único archivo que hay que tocar para cambiar qué se muestra en una tarjeta.** |
 | `format.js` | Cómo se escriben los números: porcentajes, puntos ("+7 pts"), signo menos tipográfico, intervalos de confianza, fechas y las etiquetas de tamaño del efecto. |
-| `ResultsCharts.jsx` | Las tarjetas grandes: `ScoreByDimension` (barras por modelo con bigotes del IC), `KeyFindings` (hallazgos con "Possible explanation" y fuentes), `StrengthsWeaknesses` y `ReportFeature` (vista previa del informe para quien no ha iniciado sesión: su botón lleva a "Log in"). |
+| `BestByUseCase.jsx` | La sección "Best model by use case" (CU 7.4): una tarjeta pequeña por contexto de uso con su título, sus dimensiones (con borde discontinuo si no se evaluaron), el ganador con el color de su modelo o "No clear winner", y la explicación que escribe la API. Solo aparece con 2 modelos o más. |
+| `ResultsCharts.jsx` | Las tarjetas grandes: `ScoreByDimension` (barras por modelo con bigotes del IC y la etiqueta verde "Best" en el mejor modelo de cada dimensión), `KeyFindings` (hallazgos con "Possible explanation" y fuentes), `StrengthsWeaknesses` y `ReportFeature` (vista previa del informe para quien no ha iniciado sesión: su botón lleva a "Log in"). |
 | `ProfileRadar.jsx` | El radar del perfil cognitivo (una forma por modelo). |
-| `DimensionSections.jsx` | La parte "By dimension": filtro por dimensión y por test (CU 6.5), una sección plegable por dimensión con sus tests, notas de validez y las 3 tarjetas de métricas (`CoreMetricCard`). También `DraftChip` y `BandChip`. |
+| `DimensionSections.jsx` | La parte "By dimension": filtro por dimensión y por test (CU 6.5), una sección plegable por dimensión con sus tests, notas de validez y las 3 tarjetas de métricas (`CoreMetricCard`). También `DraftChip`, `BandChip` y `BestMark` (la etiqueta verde "Best", que también sale en la cabecera de cada sección). |
 | `MiniCharts.jsx` | Los gráficos pequeños de las tarjetas: `ForestPlot` (punto + intervalo por modelo y fila), `LineChart`, `SerialPositionChart`, `ReliabilityDiagram` y `Heatmap`. Todos tienen tooltip y un botón "Table" con los datos exactos (`ChartFrame`). |
 | `chartData.js` | Funciones que preparan las tablas de los gráficos (separadas para que el linter no se queje). |
 | `AnalysisStates.jsx` | Lo que se ve cuando todavía no hay análisis: calculando, sin analizar, error. |
 | `ExportPanel.jsx` | El bloque "Download" (CU 5.8): análisis en JSON / CSV / XML, datos en bruto (CU 6.4, reutiliza `ExportMenu`) y el informe (CU 6.3) con los botones "Download PDF report" y "Download Excel report". Mientras se prepara el archivo el botón muestra un círculo de carga; si falla, sale un aviso rojo abajo. Los botones están desactivados (`reportReady`) hasta que todos los modelos han terminado y ningún análisis se está calculando. |
-| `sampleAnalysis.js` | Datos de ejemplo, solo para la vista previa sin sesión. |
+| `sampleAnalysis.js` | Datos de ejemplo, solo para la vista previa sin sesión. Incluye un ejemplo de "Best" y de los contextos de uso: como los datos de ejemplo no tienen intervalos, ahí una ventaja de 8 puntos hace de "ventaja clara". La regla real solo está en el backend. |
 | `results.css` | Estilos. Prefijos: `results-*` (tarjetas generales), `rm-*` (secciones y tarjetas de métricas), `rc-*` (gráficos pequeños). |
 
 ## Cómo viajan los datos de la API a cada gráfico
@@ -60,6 +64,8 @@ analysisModel.js      normalizeEvaluation(): pasa cada vista de modelo a la form
                       documento de análisis (tests → métricas y series)
                       buildViewModel(): junta todos los modelos y prepara:
                         • dimensions  → ScoreByDimension y ProfileRadar
+                          (dimension.best = mejor modelo, de best_by_dimension)
+                        • useContexts → BestByUseCase (de use_contexts)
                         • modelFindings / comparisonFindings → KeyFindings
                         • profiles    → StrengthsWeaknesses
                         • sections    → DimensionSections (una por dimensión)

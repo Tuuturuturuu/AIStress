@@ -1,7 +1,8 @@
 // Summary blocks of the Results page, shared by the real analysis and the guest preview:
 //
 //   ChartCard            card shell (title, subtitle, legend; "Sample data" chip in the preview)
-//   ScoreByDimension     grouped bars, one per model, 0–100 with a 95% CI whisker
+//   ScoreByDimension     grouped bars, one per model, 0–100 with a 95% CI whisker and a
+//                        green "Best" mark on the clear best model (CU 7.4)
 //   KeyFindings          top findings per model + model-vs-model findings
 //   StrengthsWeaknesses  each model's strongest and weakest dimensions
 //   ReportFeature        what the downloadable report contains (guest preview)
@@ -18,7 +19,7 @@ import LightbulbOutlined from '@mui/icons-material/LightbulbOutlined'
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined'
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined'
 import { dimensionCssVars, getDimensionColors } from '../dimensionColors.js'
-import { DraftChip } from './DimensionSections.jsx'
+import { BestMark, DraftChip } from './DimensionSections.jsx'
 import { formatInterval, formatScore } from './format.js'
 import { dimensionNote } from './sampleAnalysis.js'
 import './results.css'
@@ -95,10 +96,13 @@ function ModelName({ model }) {
 
 // Grouped bars: one group per dimension, one bar per model on a shared 0–100 scale, with a
 // thin whisker for the 95% CI. The dimension is marked with its accent color; bars keep the
-// model colors. With several models, the last column shows the gap between best and worst.
+// model colors. With several models, the last column shows the gap between the highest and
+// the lowest score, and `dimension.best` (from the API, see analysisModel.js) puts a green
+// "Best" mark on the model that is ahead of every other one with a statistically clear lead.
 export function ScoreByDimension({ dimensions, models, sample = false }) {
   const multi = models.length > 1
   const withCi = dimensions.some((dimension) => dimension.ci?.some(Boolean))
+  const withBest = multi && dimensions.some((dimension) => dimension.best)
   return (
     <ChartCard
       title="Score by dimension"
@@ -106,12 +110,13 @@ export function ScoreByDimension({ dimensions, models, sample = false }) {
       subtitle={[
         multi ? 'Score per dimension (0–100), model vs model.' : 'Score per dimension (0–100).',
         withCi ? 'Whiskers show the 95% confidence interval.' : '',
-        multi ? 'Gap = best minus worst model.' : '',
+        multi ? 'Gap = highest minus lowest score.' : '',
+        multi ? 'Best = highest score with a statistically clear lead over every other model.' : '',
       ].filter(Boolean).join(' ')}
       legend={<ModelLegend models={models} />}
     >
       <div
-        className={`results-bars${multi ? ' is-multi' : ''}`}
+        className={`results-bars${multi ? ' is-multi' : ''}${withBest ? ' has-best' : ''}`}
         role="list"
         aria-label={sample ? 'Score by dimension (sample data)' : 'Score by dimension'}
       >
@@ -131,6 +136,7 @@ export function ScoreByDimension({ dimensions, models, sample = false }) {
           const high = scored.length ? Math.max(...scored) : null
           const low = scored.length ? Math.min(...scored) : null
           const gap = scored.length > 1 ? high - low : null
+          const bestIndex = multi && dimension.best ? dimension.best.modelIndex : null
           return (
             <div
               key={dimension.key ?? dimension.name}
@@ -139,7 +145,8 @@ export function ScoreByDimension({ dimensions, models, sample = false }) {
               style={dimensionCssVars(dimension.key ?? dimension.name)}
               aria-label={`${dimension.name}: ${dimension.values
                 .map((value, index) => `${models[index].name} ${isNumber(value) ? formatScore(value) : 'no score'}`)
-                .join(', ')}${gap !== null ? `; gap ${formatScore(gap)}` : ''}`}
+                .join(', ')}${gap !== null ? `; gap ${formatScore(gap)}` : ''}${bestIndex !== null
+                ? `; best: ${models[bestIndex].name}` : ''}`}
             >
               <span className="results-bars-label">
                 {dimension.name}
@@ -167,11 +174,12 @@ export function ScoreByDimension({ dimensions, models, sample = false }) {
                       </Tooltip>
                     )
                   }
-                  const lead = multi && value === high
+                  const best = index === bestIndex
+                  const title = `${model.name} · ${dimension.name}: ${formatScore(value)}/100${interval ? ` (95% CI ${interval})` : ''}`
                   return (
                     <Tooltip
                       key={model.id}
-                      title={`${model.name} · ${dimension.name}: ${formatScore(value)}/100${interval ? ` (95% CI ${interval})` : ''}`}
+                      title={best && dimension.best.explanation ? `${title}. Best: ${dimension.best.explanation}` : title}
                       placement="top"
                     >
                       <div className="results-bar-line">
@@ -184,11 +192,12 @@ export function ScoreByDimension({ dimensions, models, sample = false }) {
                           />
                         )}
                         <span
-                          className={`results-bar-value results-num${lead ? ' is-lead' : ''}`}
+                          className={`results-bar-value results-num${best ? ' is-best' : ''}`}
                           style={ci ? { marginLeft: `calc(${Math.max(0, (ci[1] - value) * 100)}% + 2px)` } : undefined}
                         >
                           {formatScore(value)}
                         </span>
+                        {best && <BestMark />}
                       </div>
                     </Tooltip>
                   )

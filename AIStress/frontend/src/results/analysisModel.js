@@ -310,6 +310,48 @@ function comparisonFindings(findings, sources) {
   return findings.filter((finding) => !samePair(finding)).map((finding) => findingView(finding, sources))
 }
 
+// --------------------------------------------------------------------------- best model (CU 7.4)
+
+// The API decides the "Best" marks (backend app/analysis/best_model.py); this only links
+// them to the page's models (name and color). Nothing is computed here: no averages.
+//   bestByDimension: Map dimension key → { modelIndex, model, explanation }
+//   useContexts: [{ key, title, description, dimensions, winner, winCount, explanation }]
+// Both are empty with fewer than 2 models.
+export function bestModelsView(analysis, models) {
+  const bestByDimension = new Map()
+  const useContexts = []
+  if (models.length < 2) return { bestByDimension, useContexts }
+  const indexById = new Map(models.map((model, index) => [model.id, index]))
+  const modelOf = (evalId) => (indexById.has(evalId) ? models[indexById.get(evalId)] : null)
+
+  for (const entry of analysis?.best_by_dimension ?? []) {
+    const model = modelOf(entry.winner)
+    bestByDimension.set(entry.key, {
+      modelIndex: model ? indexById.get(entry.winner) : null,
+      model,
+      explanation: entry.explanation ?? '',
+    })
+  }
+  for (const context of analysis?.use_contexts ?? []) {
+    const winner = modelOf(context.winner)
+    useContexts.push({
+      key: context.key,
+      title: context.title,
+      description: context.description ?? '',
+      dimensions: (context.dimensions ?? []).map((dimension) => ({
+        key: dimension.key,
+        name: dimension.name,
+        status: dimension.status,
+        winner: modelOf(dimension.winner),
+      })),
+      winner,
+      winCount: winner ? context.wins?.find((item) => item.eval_id === context.winner)?.count ?? null : null,
+      explanation: context.explanation ?? '',
+    })
+  }
+  return { bestByDimension, useContexts }
+}
+
 // --------------------------------------------------------------------------- entry point
 
 // analysis: batch analysis; documents: AnalysisDocuments (one per finished model);
@@ -338,6 +380,8 @@ export function buildViewModel(analysis, rawDocuments, batch) {
     ...[...present].filter((key) => !DIMENSION_ORDER.includes(key)),
   ]
 
+  const { bestByDimension, useContexts } = bestModelsView(analysis, models)
+
   const dimensions = dimensionKeys.map((key) => {
     const scores = documents.map((doc) => dimensionScore(doc, key))
     const name = scores.find(Boolean)?.name ?? key
@@ -348,6 +392,8 @@ export function buildViewModel(analysis, rawDocuments, batch) {
       ci: scores.map((score) => score?.ci ?? null),
       notes: scores.map((score) => score?.note ?? null),
       indicative: scores.some((score) => score?.indicative),
+      // CU 7.4: { modelIndex, explanation } of the clear best model, or null.
+      best: bestByDimension.get(key)?.model ? bestByDimension.get(key) : null,
     }
   })
 
@@ -364,7 +410,12 @@ export function buildViewModel(analysis, rawDocuments, batch) {
     return {
       key: dimension.key,
       name: dimension.name,
-      scores: dimension.values.map((value, index) => ({ value, ci: dimension.ci[index], note: dimension.notes[index] })),
+      scores: dimension.values.map((value, index) => ({
+        value,
+        ci: dimension.ci[index],
+        note: dimension.notes[index],
+        best: dimension.best?.modelIndex === index,
+      })),
       tests,
       metrics,
       notes: sectionNotes(testKeys, documents, models),
@@ -412,6 +463,7 @@ export function buildViewModel(analysis, rawDocuments, batch) {
     models,
     profiles,
     dimensions,
+    useContexts,
     sections,
     modelFindings,
     comparisonFindings: comparisonFindings(analysis?.findings ?? [], sources),

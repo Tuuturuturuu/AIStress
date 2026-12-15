@@ -7,8 +7,9 @@ views below keep what the UI shows:
   strengths/weaknesses, the 27 core metrics, the findings (with source
   citations), chart-ready series of the core metrics, validity notes and the
   synthetic flag;
-* ``batch_view`` – every model of a batch plus the model-vs-model comparisons
-  and the radar-chart ``profile``.
+* ``batch_view`` – every model of a batch plus the model-vs-model comparisons,
+  the radar-chart ``profile`` and the "best model" marks per dimension and per
+  use context (``best_model.py``, computed here at read time).
 
 No view contains an overall score (§20).
 """
@@ -18,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from typing import Any
 
+from app.analysis.best_model import best_models, contenders_from_documents
 from app.analysis.core import CORE_BY_ID, core_metrics_view
 from app.analysis.findings import KEPT_BY_ID
 from app.analysis.scoring import validity_notes
@@ -249,6 +251,7 @@ def batch_view(
     """
     evaluations = []
     documents = []
+    names: dict[int, str] = {}
     for entry in entries:
         document: AnalysisDocument | None = entry.get("document")
         item: dict[str, Any] = {
@@ -270,6 +273,7 @@ def batch_view(
         }
         if document is not None:
             documents.append(document)
+            names[document.eval_id] = entry["model_name"]
             by_id = {f.id: f for f in document.findings}
             item.update(
                 is_partial=document.is_partial,
@@ -293,6 +297,12 @@ def batch_view(
     batch_document = batch_document or {}
     raw_findings = batch_document.get("findings") or []
     comparison_findings = [comparison_finding_view(f) for f in raw_findings]
+    # CU 7.4: best model per dimension and per use context, from the stored comparison
+    # (nothing is recomputed). Only with 2+ analyzed models and a finished comparison.
+    comparisons = batch_document.get("comparisons") or []
+    best: dict[str, list[dict[str, Any]]] = {"best_by_dimension": [], "use_contexts": []}
+    if len(documents) > 1 and batch_status == "TERMINADO":
+        best = best_models(contenders_from_documents(documents, names), comparisons)
     statuses = [e["status"] for e in evaluations if e.get("analysis_id")]
     if "TERMINADO" in statuses:
         status = "TERMINADO"  # results to show, even if another model is still pending
@@ -311,8 +321,10 @@ def batch_view(
         "is_synthetic": bool(evaluations) and all(e["is_synthetic"] for e in evaluations),
         "partial": bool(batch_document.get("partial")),
         "evaluations": evaluations,
-        "comparisons": batch_document.get("comparisons") or [],
+        "comparisons": comparisons,
         "findings": comparison_findings,
         "findings_total": batch_document.get("findings_total", len(raw_findings)),
         "profile": batch_profile(documents, comparison_findings),
+        "best_by_dimension": best["best_by_dimension"],
+        "use_contexts": best["use_contexts"],
     })
