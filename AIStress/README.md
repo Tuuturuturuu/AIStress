@@ -28,12 +28,11 @@ Llama siempre al Python del entorno virtual por su ruta (`backend\.venv\Scripts\
      ollama pull llama3.1:8b
      ```
 
-2. **Clona el repositorio** en la rama de las evaluaciones y entra en la carpeta del proyecto:
+2. **Clona el repositorio** (rama `main`) y entra en la carpeta del proyecto:
 
    ```powershell
    git clone <url-del-repositorio>
    cd <carpeta-del-repositorio>
-   git checkout hito3-4-evaluations
    cd AIStress
    ```
 
@@ -83,7 +82,7 @@ Llama siempre al Python del entorno virtual por su ruta (`backend\.venv\Scripts\
    backend\.venv\Scripts\python -m uvicorn app.main:app --reload --app-dir backend --env-file backend\.env --port 8000
    ```
 
-   Con una base de datos **nueva y vacía**, como la de este paso, no hay que ejecutar ninguna migración. Al arrancar, el backend crea con `create_all` todas las tablas, índices y restricciones del esquema actual, instala los disparadores de PostgreSQL y sincroniza el catálogo de tests de `backend\catalog` (28 tests, creados ocultos). Las migraciones `002`–`008` de `backend\migrations` solo sirven para actualizar una base de datos **existente** creada con una versión anterior (ver [Migrar una base ya existente](#migrar-una-base-ya-existente)). Se ha comprobado comparando una base creada con `create_all` con otra migrada paso a paso. Tienen las mismas tablas, columnas, restricciones, índices y disparadores. La única diferencia son algunos valores por defecto a nivel de columna que solo tiene la base migrada; no afectan, porque la aplicación siempre rellena esos valores al insertar.
+   Con una base de datos **nueva y vacía**, como la de este paso, no hay que ejecutar ninguna migración. Al arrancar, el backend crea con `create_all` todas las tablas, índices y restricciones del esquema actual, instala los disparadores de PostgreSQL y sincroniza el catálogo de tests de `backend\catalog` (28 tests, creados ocultos). Las migraciones `002`–`009` de `backend\migrations` solo sirven para actualizar una base de datos **existente** creada con una versión anterior (ver [Migrar una base ya existente](#migrar-una-base-ya-existente)). Se ha comprobado comparando una base creada con `create_all` con otra migrada paso a paso. Tienen las mismas tablas, columnas, restricciones, índices y disparadores. La única diferencia son algunos valores por defecto a nivel de columna que solo tiene la base migrada; no afectan, porque la aplicación siempre rellena esos valores al insertar.
 
    Si reutilizas una base existente, PowerShell no admite la redirección `<`: aplica la migración con una tubería, con el backend y el worker detenidos.
 

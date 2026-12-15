@@ -129,7 +129,7 @@ download".
 | `AnalysisStates.jsx` | Lo que se ve cuando todavía no hay análisis: calculando, sin analizar, error. |
 | `sampleAnalysis.js` | Datos de ejemplo, solo para la vista previa sin sesión. Las puntuaciones de los 3 modelos de ejemplo en las 9 dimensiones están escritas a mano en una tabla (`SAMPLE_SCORES`), elegidas para que se vean todos los casos: modelos "Best", dimensiones sin ganador claro y contextos de uso con ganador y empatados. Incluye un ejemplo de "Best" y de los contextos de uso: como los datos de ejemplo no tienen intervalos, ahí una ventaja de 8 puntos hace de "ventaja clara". La regla real solo está en el backend. También define la evaluación de ejemplo de la lista (`SAMPLE_BATCH`) y unas tarjetas de métricas inventadas para la pestaña "Dimensions" (sin gráfico extra). |
 | `results.css` | Estilos. Prefijos: `results-*` (tarjetas generales), `rm-*` (tarjetas de métricas), `rc-*` (gráficos pequeños), `rl-*` (lista), `rh-*` (cabecera del detalle), `rv-*` (pestañas y Overview), `rd-*` (pestaña Dimensions), `rx-*` (panel lateral). |
-| `../evaluations/exportFormats.js` | Los formatos de los datos en bruto (JSON, CSV, XML) y su URL. Lo comparten el menú "Export" de la página de la evaluación y el menú "Download" de resultados. |
+| `../evaluations/exportFormats.js` | Los formatos de los datos en bruto (JSON Lines, CSV, Excel) y su URL. Lo comparten el menú "Export" de la página de la evaluación y el menú "Download" de resultados. |
 
 Archivos que ya no existen: `DimensionSections.jsx` (sustituido por
 `tabs/DimensionsTab.jsx`, `CoreMetricCard.jsx` y `Badges.jsx`) y `ExportPanel.jsx`
