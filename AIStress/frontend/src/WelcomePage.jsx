@@ -100,7 +100,7 @@ const STEPS = [
   {
     icon: InsightsOutlinedIcon,
     title: 'Analyze the profile',
-    text: 'Explore each model’s cognitive profile, compare models and download the report.',
+    text: 'Explore each model’s cognitive profile, compare models, see the best one for each use case and download a PDF or Excel report.',
   },
 ]
 
@@ -291,7 +291,7 @@ function WelcomePage() {
                   Explore tests
                 </Button>
                 <Button component={RouterLink} to="/results" variant="outlined" color="inherit" size="large">
-                  See results preview
+                  {user ? 'See your results' : 'See results preview'}
                 </Button>
               </div>
 
@@ -350,7 +350,8 @@ function WelcomePage() {
             </Typography>
             <Typography className="welcome-section-text">
               Each dimension groups tests adapted from cognitive psychology and published
-              benchmarks. Scores are reported per dimension, so strengths and blind spots stand out.
+              benchmarks. Every dimension gets its own 0–100 score with a confidence interval, never
+              averaged into one overall score, so strengths and blind spots stand out.
             </Typography>
           </div>
 
@@ -463,7 +464,7 @@ function WelcomePage() {
                   <Button component={RouterLink} to="/models" variant="contained" size="large" className="welcome-btn-light">
                     Go to models
                   </Button>
-                  <Button component={RouterLink} to="/evaluations" variant="outlined" size="large" className="welcome-btn-ghost">
+                  <Button component={RouterLink} to="/evaluations?tab=new" variant="outlined" size="large" className="welcome-btn-ghost">
                     New evaluation
                   </Button>
                 </>
