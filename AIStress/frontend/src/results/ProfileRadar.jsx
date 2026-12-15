@@ -1,6 +1,7 @@
 // Cognitive profile: a radar (spider) chart of the 0–100 dimension scores, one polygon
 // per model. It shows the *shape* of each model's profile; the exact numbers and their
-// confidence intervals are in "Score by dimension" next to it.
+// confidence intervals are in "Score by dimension" next to it. With `onSelectDimension`,
+// each dimension label is a button that opens that dimension in the Dimensions tab.
 
 import { Tooltip } from '@mui/material'
 import { getDimensionColors } from '../dimensionColors.js'
@@ -20,7 +21,15 @@ function point(index, count, share) {
   return [CENTER + Math.cos(angle) * RADIUS * share, CENTER + Math.sin(angle) * RADIUS * share]
 }
 
-export default function ProfileRadar({ dimensions, models }) {
+// Enter or Space on a focused SVG label acts like a click.
+const onKeyActivate = (action) => (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    action()
+  }
+}
+
+export default function ProfileRadar({ dimensions, models, onSelectDimension }) {
   const count = dimensions.length
   if (count < 3) {
     return (
@@ -59,9 +68,26 @@ export default function ProfileRadar({ dimensions, models }) {
           <g key={dimension.key ?? dimension.name}>
             <line className="rc-radar-spoke" x1={CENTER} y1={CENTER} x2={x} y2={y} />
             <circle cx={x} cy={y} r="3.5" fill={colors.color} />
-            <text className="rc-radar-label" x={lx} y={ly} dy="0.32em" textAnchor={anchor}>
-              {colors.key ? colors.label : dimension.name}
-            </text>
+            {onSelectDimension ? (
+              <text
+                className="rc-radar-label is-link"
+                x={lx}
+                y={ly}
+                dy="0.32em"
+                textAnchor={anchor}
+                role="button"
+                tabIndex={0}
+                aria-label={`${dimension.name}: open its metrics`}
+                onClick={() => onSelectDimension(dimension.key ?? dimension.name)}
+                onKeyDown={onKeyActivate(() => onSelectDimension(dimension.key ?? dimension.name))}
+              >
+                {colors.key ? colors.label : dimension.name}
+              </text>
+            ) : (
+              <text className="rc-radar-label" x={lx} y={ly} dy="0.32em" textAnchor={anchor}>
+                {colors.key ? colors.label : dimension.name}
+              </text>
+            )}
           </g>
         )
       })}

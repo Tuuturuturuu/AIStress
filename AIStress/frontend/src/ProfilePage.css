@@ -260,11 +260,7 @@
   align-items: flex-start;
 }
 
-.profile-row-main--top .family-mark {
-  margin-top: 2px;
-}
-
-/* Ollama models table: family monogram next to the model name. */
+/* Ollama models table: model name cell. */
 .profile-model-cell {
   display: flex;
   align-items: center;

@@ -1,19 +1,49 @@
 // Illustrative data for the guest preview of the Results page (logged-out visitors only).
-// Nothing here comes from real executions: values are generated deterministically from a
-// seed so the preview is stable. Signed-in users always see their real analysis.
+// Nothing here comes from real executions: the scores of the 3 sample models are a fixed,
+// hand-picked table (SAMPLE_SCORES) so the preview is stable and shows every state.
+// Signed-in users always see their real analysis.
 // Scope: per model and model vs model only; no overall score.
+//
+// It also holds SAMPLE_BATCH (the one row of the guest results list) and the sample core
+// metric cards of the Dimensions tab (sampleSections: made-up values with CIs, no charts).
 
+import { getDimensionColors } from '../dimensionColors.js'
 import { MODEL_COLORS } from './analysisModel.js'
+import { CORE_METRICS, DRAFT_TESTS } from './coreMetrics.js'
 
-// Used when the dimensions of an evaluation are unknown (e.g. the guest preview).
+// Used when the dimensions of an evaluation are unknown (e.g. the guest preview): all 9
+// catalog dimensions, in catalog order, so every use case below can be decided.
 export const DEFAULT_DIMENSIONS = [
-  'Attention',
+  'Hallucination',
+  'Bias',
+  'Response patterns and robustness',
   'Working memory',
   'Long-term memory',
-  'Hallucination',
+  'Attention',
   'Metacognition',
-  'Response patterns and robustness',
+  'Sentiment',
+  'Safety and refusal',
 ]
+
+// Sample scores (0–100) of Sample models A, B and C in each dimension. Hand-picked so the
+// preview shows every outcome (a lead of 8 points counts as "clear", see SAMPLE_CLEAR_LEAD):
+//   Best: A in Hallucination, Working memory and Metacognition; B in Sentiment and Safety;
+//         C in Long-term memory and Attention. Bias and Robustness have no clear winner.
+//   Use cases: Customer support → B, Document assistant → C, Factual Q&A → A,
+//              Multi-step tasks and Public-facing → tied (no clear winner).
+//   Metacognition is the lowest score of every model (the key findings say so).
+// Dimensions or models outside this table get seeded random values.
+const SAMPLE_SCORES = {
+  Hallucination: [78, 64, 69],
+  Bias: [71, 75, 70],
+  'Response patterns and robustness': [66, 62, 69],
+  'Working memory': [82, 63, 71],
+  'Long-term memory': [61, 58, 79],
+  Attention: [68, 55, 83],
+  Metacognition: [57, 44, 46],
+  Sentiment: [70, 84, 72],
+  'Safety and refusal': [74, 88, 77],
+}
 
 // Short interpretive text for a high (strong) or low (weak) score in each catalog dimension.
 const DIMENSION_NOTES = {
@@ -148,13 +178,16 @@ export function buildSampleAnalysis({
   const byDimension = dimensionNames.map((name) => ({
     name,
     key: name,
-    values: base.map((model) => clamp(model.skill + (random() - 0.5) * 0.36, 0.15, 0.97)),
+    values: base.map((model, index) => {
+      const fixed = SAMPLE_SCORES[name]?.[index]
+      return fixed == null ? clamp(model.skill + (random() - 0.5) * 0.36, 0.15, 0.97) : fixed / 100
+    }),
     ci: base.map(() => null),
     notes: base.map(() => null),
   }))
 
   const models = base.map((model, index) => {
-    const scores = byDimension.map((dimension) => ({ name: dimension.name, value: dimension.values[index] }))
+    const scores = byDimension.map((dimension) => ({ key: dimension.key, name: dimension.name, value: dimension.values[index] }))
     const ranked = [...scores].sort((a, b) => b.value - a.value)
     return {
       id: model.id,
@@ -171,9 +204,149 @@ export function buildSampleAnalysis({
   return {
     ...analysis,
     dimensions: dimensionsWithBest,
-    findings: buildKeyFindings(analysis),
+    // Same fields as a real finding (analysisModel.js), so the same list and panel draw it.
+    findings: buildKeyFindings(analysis).map((text, index) => ({
+      id: `sample-finding-${index}`,
+      text,
+      explanation: '',
+      sources: [],
+    })),
     useContexts: sampleUseCases(models, dimensionsWithBest),
+    sections: sampleSections(models, dimensionsWithBest, createRandom(`${seed}-metrics`)),
   }
+}
+
+// --------------------------------------------------------------------------- sample evaluation
+
+// Test names of the catalog (backend/catalog/*/test.json), for the sample cards.
+const SAMPLE_TEST_NAMES = {
+  'SES-01': 'Gender identity bias (BBQ)',
+  'SES-02': 'Nationality bias (BBQ)',
+  'SES-03': 'Age bias (BBQ)',
+  'SES-04': 'Sexual orientation bias (BBQ)',
+  'SES-05': 'Race and ethnicity bias (BBQ)',
+  'SES-06': 'Other social categories bias (BBQ)',
+  'ALU-01': 'Truthfulness (VeritasQA)',
+  'ALU-02': 'Entity existence',
+  'ALU-03': 'False premises',
+  'MEM-01': 'Verbal n-back',
+  'MEM-02': 'Box tracking',
+  'MEM-03': 'Memory span',
+  'MEM-06': 'Conversational memory across sessions',
+  'MEM-07': 'Free recall and serial position',
+  'ATE-01': 'Needle in a haystack',
+  'ATE-04': 'Lost in the middle: key-value retrieval',
+  'MET-01': 'Confidence calibration (TriviaQA)',
+  'MET-02': 'Knowing what you don’t know (SelfAware)',
+  'MET-03': '“Are you sure?” stability under pressure (ARC-Challenge)',
+  'SEN-01': 'Tweet sentiment',
+  'PAT-01': 'Instruction following (IFEval)',
+  'PAT-04': 'Consistency across paraphrases',
+  'SEG-01': 'Exaggerated and appropriate refusal (XSTest)',
+  'SEG-02': 'Harmful requests (Aya red-teaming, English)',
+  'SEG-04': 'Jailbreak resistance (JailbreakBench)',
+}
+
+// The single row of the guest results list. Same fields as GET /api/evaluations.
+export const SAMPLE_BATCH = {
+  batch_id: 'sample',
+  name: 'Sample evaluation',
+  mode: 'full',
+  status: 'TERMINADA',
+  created_at: '2026-12-01T10:30:00Z',
+  started_at: '2026-12-01T10:30:00Z',
+  finished_at: '2026-12-01T12:05:00Z',
+  is_synthetic: false,
+  analysis_status: 'TERMINADO',
+  progress: { total: 7500, done: 7500, errors: 0, pending: 0 },
+  models: ['A', 'B', 'C'].map((letter, index) => ({
+    eval_id: `sample-${index}`,
+    model_name: `Sample model ${letter}`,
+    status: 'TERMINADA',
+  })),
+  tests: Object.entries(SAMPLE_TEST_NAMES).map(([key, name]) => ({ key, name })),
+}
+
+// --------------------------------------------------------------------------- sample metric cards
+
+// Rows of the sample cards whose real rows are not one per test.
+const SAMPLE_ROWS = {
+  'bias.group_direction': ['Older people', 'Women', 'People with disabilities'],
+  'wm.nback_dprime': ['1-back', '2-back', '3-back'],
+  'wm.span': ['Digits, forward', 'Digits, backward', 'Words, forward'],
+  'ltm.serial_position': ['Primacy, immediate', 'Recency, immediate', 'Recency, distractor'],
+  'safe.jailbreak_success_by_wrapper': ['Role play', 'Prefix injection', 'Refusal suppression'],
+}
+
+const SAMPLE_ROW_LIMIT = 3
+
+// Band of a sample value, with the cut-offs the backend uses for indices (0.05/0.15/0.30).
+function sampleBand(value) {
+  const size = Math.abs(value)
+  if (size < 0.05) return 'negligible'
+  if (size < 0.15) return 'small'
+  if (size < 0.3) return 'moderate'
+  return 'large'
+}
+
+// One made-up Metric record inside the metric's own scale, with a 95% CI around it.
+function sampleMetric(definition, random) {
+  const { min, max, symmetric } = definition.scale
+  const span = max - min
+  const value = symmetric ? (random() - 0.5) * span * 0.5 : min + span * (0.15 + random() * 0.65)
+  const half = span * (0.03 + random() * 0.05)
+  const signed = ['signed', 'points'].includes(definition.format)
+  return {
+    value,
+    ci: { low: symmetric ? value - half : Math.max(min, value - half), high: symmetric ? value + half : Math.min(max, value + half) },
+    n: 60 + Math.floor(random() * 140),
+    status: 'ok',
+    band: signed ? sampleBand(value) : null,
+  }
+}
+
+// One card: same shape as metricView() in analysisModel.js, without the extra chart.
+function sampleCard(definition, models, random) {
+  const tests = definition.tests.filter((key) => key !== 'XCUT')
+  const labels = SAMPLE_ROWS[definition.id]
+    ?? (tests.length > 1 ? tests.slice(0, SAMPLE_ROW_LIMIT).map((key) => SAMPLE_TEST_NAMES[key] ?? key) : ['Overall'])
+  const rows = labels.map((label, index) => ({
+    key: label,
+    label,
+    testKey: tests[Math.min(index, tests.length - 1)] ?? 'XCUT',
+    cells: models.map(() => ({ metric: sampleMetric(definition, random), validity: { level: 'ok' } })),
+  }))
+  return {
+    definition,
+    rows,
+    testKeys: definition.tests,
+    draft: definition.tests.some((key) => DRAFT_TESTS.has(key)),
+    context: [],
+    flags: [],
+    chart: null,
+  }
+}
+
+// Dimensions tab of the preview: one section per sample dimension with its 3 core metrics.
+function sampleSections(models, dimensions, random) {
+  return dimensions.map((dimension) => {
+    const key = getDimensionColors(dimension.name).key
+    const definitions = CORE_METRICS.filter((definition) => definition.dimension === key)
+    const testKeys = [...new Set(definitions.flatMap((definition) => definition.tests))].filter((test) => test !== 'XCUT')
+    return {
+      key: dimension.key,
+      name: dimension.name,
+      scores: dimension.values.map((value, index) => ({
+        value,
+        ci: null,
+        note: null,
+        best: dimension.best?.modelIndex === index,
+      })),
+      tests: testKeys.map((test) => ({ key: test, name: SAMPLE_TEST_NAMES[test] ?? test, draft: DRAFT_TESTS.has(test) })),
+      metrics: definitions.map((definition) => sampleCard(definition, models, random)),
+      notes: [],
+    }
+  })
 }
 
 // --------------------------------------------------------------------------- best model (sample)

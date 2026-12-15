@@ -13,13 +13,8 @@ import {
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined'
 import KeyboardArrowDownRounded from '@mui/icons-material/KeyboardArrowDownRounded'
 import { downloadFile } from '../api.js'
+import { RAW_EXPORT_FORMATS as FORMATS, rawExportPath } from './exportFormats.js'
 import { isStoppedBatch } from './statusLabels.js'
-
-const FORMATS = [
-  { value: 'jsonl', label: 'JSON Lines', hint: 'One JSON object per response (.jsonl)' },
-  { value: 'csv', label: 'CSV', hint: 'UTF-8 table for pandas, R or Excel (.csv)' },
-  { value: 'xlsx', label: 'Excel (.xlsx)', hint: 'Responses, run settings and logs' },
-]
 
 const NOT_READY = 'Available once every model has finished, failed or been cancelled.'
 
@@ -40,7 +35,7 @@ function ExportMenu({ batch, compact = false }) {
     setError('')
     try {
       await downloadFile(
-        `/api/evaluations/${batch.batch_id}/export?format=${format}`,
+        rawExportPath(batch.batch_id, format),
         `aistress_${batch.batch_id}.${format}`,
       )
     } catch (cause) {

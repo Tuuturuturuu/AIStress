@@ -1,17 +1,23 @@
 // Summary blocks of the Results page, shared by the real analysis and the guest preview:
 //
-//   ChartCard            card shell (title, subtitle, legend; "Sample data" chip in the preview)
+//   ChartCard            card shell (title + (i) tooltip, subtitle, legend; "Sample data"
+//                        chip in the preview)
 //   ScoreByDimension     grouped bars, one per model, 0–100 with a 95% CI whisker and a
-//                        green "Best" mark on the clear best model (CU 7.4)
-//   KeyFindings          top findings per model + model-vs-model findings
+//                        green "Best" mark on the clear best model (CU 7.4). Clicking a
+//                        dimension name opens it in the Dimensions tab.
+//   KeyFindings          all findings per model + model-vs-model findings (Findings tab)
+//   KeyFindingsSummary   the top few findings (Overview tab)
 //   StrengthsWeaknesses  each model's strongest and weakest dimensions
 //   ReportFeature        what the downloadable report contains (guest preview)
+//
+// Findings and strengths/weaknesses are clickable: `onOpen` opens the side panel.
 //
 // There is no overall score (decision of 15/12/2026): only one score per dimension.
 
 import { useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import { Button, Chip, Paper, Tooltip, Typography } from '@mui/material'
+import ArrowForwardRounded from '@mui/icons-material/ArrowForwardRounded'
 import ArticleOutlined from '@mui/icons-material/ArticleOutlined'
 import BarChartOutlined from '@mui/icons-material/BarChartOutlined'
 import FileDownloadOutlined from '@mui/icons-material/FileDownloadOutlined'
@@ -19,26 +25,39 @@ import LightbulbOutlined from '@mui/icons-material/LightbulbOutlined'
 import MenuBookOutlined from '@mui/icons-material/MenuBookOutlined'
 import TableChartOutlined from '@mui/icons-material/TableChartOutlined'
 import { dimensionCssVars, getDimensionColors } from '../dimensionColors.js'
-import { BestMark, DraftChip } from './DimensionSections.jsx'
+import { BestMark, DraftChip } from './Badges.jsx'
+import { openOnCardClick } from './cardClick.js'
+import { CHART_HELP } from './explanations.js'
 import { formatInterval, formatScore } from './format.js'
+import { DetailsButton, InfoTip } from './HelpTips.jsx'
 import { dimensionNote } from './sampleAnalysis.js'
 import './results.css'
 
 const SCORE_TICKS = [0, 0.25, 0.5, 0.75, 1]
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
 
-// Card shell shared by every analysis block. `sample` tags it as illustrative data.
-export function ChartCard({ title, subtitle, legend, children, className = '', sample = false, titleId }) {
+// Card shell shared by every analysis block. `sample` tags it as illustrative data;
+// `info` adds an (i) tooltip next to the title (how to read the card); `action` is an
+// optional button on the right of the header.
+export function ChartCard({ title, subtitle, legend, children, className = '', sample = false, titleId, info, action }) {
   return (
     <Paper variant="outlined" component="section" className={`results-card ${className}`} aria-labelledby={titleId}>
       <header className="results-card-header">
         <div className="results-card-heading">
-          <Typography variant="h6" component="h3" className="results-card-title" id={titleId}>{title}</Typography>
+          <div className="results-card-titlerow">
+            <Typography variant="h6" component="h3" className="results-card-title" id={titleId}>{title}</Typography>
+            <InfoTip title={info} />
+          </div>
           {subtitle && (
             <Typography variant="body2" color="text.secondary">{subtitle}</Typography>
           )}
         </div>
-        {sample && <Chip size="small" variant="outlined" label="Sample data" className="results-sample-chip" />}
+        {(sample || action) && (
+          <div className="results-card-actions">
+            {sample && <Chip size="small" variant="outlined" label="Sample data" className="results-sample-chip" />}
+            {action}
+          </div>
+        )}
       </header>
       {legend}
       {children}
@@ -83,7 +102,7 @@ export function ModelLegend({ models }) {
   )
 }
 
-function ModelName({ model }) {
+export function ModelName({ model }) {
   return (
     <span className="results-model-name">
       <span className="results-swatch" style={{ background: model.color }} aria-hidden="true" />
@@ -99,7 +118,8 @@ function ModelName({ model }) {
 // model colors. With several models, the last column shows the gap between the highest and
 // the lowest score, and `dimension.best` (from the API, see analysisModel.js) puts a green
 // "Best" mark on the model that is ahead of every other one with a statistically clear lead.
-export function ScoreByDimension({ dimensions, models, sample = false }) {
+// `onSelectDimension(key)` (optional) turns each dimension name into a button.
+export function ScoreByDimension({ dimensions, models, sample = false, onSelectDimension }) {
   const multi = models.length > 1
   const withCi = dimensions.some((dimension) => dimension.ci?.some(Boolean))
   const withBest = multi && dimensions.some((dimension) => dimension.best)
@@ -107,6 +127,7 @@ export function ScoreByDimension({ dimensions, models, sample = false }) {
     <ChartCard
       title="Score by dimension"
       sample={sample}
+      info={CHART_HELP.scoreBars.short}
       subtitle={[
         multi ? 'Score per dimension (0–100), model vs model.' : 'Score per dimension (0–100).',
         withCi ? 'Whiskers show the 95% confidence interval.' : '',
@@ -149,7 +170,15 @@ export function ScoreByDimension({ dimensions, models, sample = false }) {
                 ? `; best: ${models[bestIndex].name}` : ''}`}
             >
               <span className="results-bars-label">
-                {dimension.name}
+                {onSelectDimension ? (
+                  <button
+                    type="button"
+                    className="results-dim-link"
+                    onClick={() => onSelectDimension(dimension.key ?? dimension.name)}
+                  >
+                    {dimension.name}
+                  </button>
+                ) : dimension.name}
                 {dimension.indicative && (
                   <Tooltip title="Indicative: some tests had fewer than 30 valid answers (quick mode).">
                     <span className="results-indicative" tabIndex={0}>indicative</span>
@@ -214,10 +243,16 @@ export function ScoreByDimension({ dimensions, models, sample = false }) {
 
 // --------------------------------------------------------------------------- findings
 
-function FindingItem({ finding, showModel }) {
+// One finding. With `onOpen`, clicking it (or its ">" button) opens the side panel.
+function FindingItem({ finding, showModel, onOpen }) {
   const colors = getDimensionColors(finding.dimension)
+  const open = onOpen ? () => onOpen(finding) : null
   return (
-    <li className="results-finding" style={dimensionCssVars(finding.dimension)}>
+    <li
+      className={`results-finding${open ? ' is-clickable' : ''}`}
+      style={dimensionCssVars(finding.dimension)}
+      onClick={open ? openOnCardClick(open) : undefined}
+    >
       <div className="results-finding-meta">
         {showModel && finding.model && <ModelName model={finding.model} />}
         {finding.dimension && (
@@ -228,6 +263,7 @@ function FindingItem({ finding, showModel }) {
           </span>
         )}
         {finding.draft && <DraftChip />}
+        {open && <DetailsButton onClick={open} label="Details of this finding" />}
       </div>
       <p className="results-finding-text">{finding.text}</p>
       {finding.explanation && (
@@ -254,17 +290,17 @@ function FindingItem({ finding, showModel }) {
 
 const COMPARISONS_SHOWN = 3
 
-// groups: [{ model, findings }], comparison: model-vs-model findings (batch level).
-// Sample findings (guest preview) are plain strings.
-export function KeyFindings({ groups = [], comparison = [], sample = false, findings }) {
+// Findings tab. groups: [{ model, findings }], comparison: model-vs-model findings (batch
+// level). In the guest preview (`sample`) the findings are plain sentences: `findings`.
+export function KeyFindings({ groups = [], comparison = [], sample = false, findings = [], onOpen }) {
   // The API ranks comparisons (largest difference first); show the top few by default.
   // (Hooks go before any early return.)
   const [showAllComparisons, setShowAllComparisons] = useState(false)
   if (sample) {
     return (
-      <ChartCard title="Key findings" subtitle="What stands out in this evaluation." className="results-findings" sample>
-        <ul className="results-findings-list">
-          {findings.map((finding) => <li key={finding}>{finding}</li>)}
+      <ChartCard title="Key findings" subtitle="What stands out in this evaluation." className="results-findings" sample info={CHART_HELP.findings.short}>
+        <ul className="results-findings-rich">
+          {findings.map((finding) => <FindingItem key={finding.id} finding={finding} onOpen={onOpen} />)}
         </ul>
       </ChartCard>
     )
@@ -275,6 +311,7 @@ export function KeyFindings({ groups = [], comparison = [], sample = false, find
   return (
     <ChartCard
       title="Key findings"
+      info={CHART_HELP.findings.short}
       subtitle={multi
         ? 'The most relevant results for each model (up to five), ranked by effect size and confidence.'
         : 'The most relevant results (up to five), ranked by effect size and confidence.'}
@@ -282,14 +319,14 @@ export function KeyFindings({ groups = [], comparison = [], sample = false, find
     >
       {empty && (
         <p className="results-empty-note">
-          No result stood out with enough confidence. The scores and metrics below still describe the run.
+          No result stood out with enough confidence. The scores and metrics still describe the run.
         </p>
       )}
       {comparison.length > 0 && (
         <div className="results-findings-group">
           <p className="results-findings-group-title">Model vs model</p>
           <ul className="results-findings-rich">
-            {shownComparisons.map((finding) => <FindingItem key={finding.id} finding={finding} />)}
+            {shownComparisons.map((finding) => <FindingItem key={finding.id} finding={finding} onOpen={onOpen} />)}
           </ul>
           {comparison.length > COMPARISONS_SHOWN && (
             <button
@@ -309,7 +346,7 @@ export function KeyFindings({ groups = [], comparison = [], sample = false, find
             {multi && <p className="results-findings-group-title"><ModelName model={model} /></p>}
             {items.length ? (
               <ul className="results-findings-rich">
-                {items.map((finding) => <FindingItem key={finding.id} finding={finding} />)}
+                {items.map((finding) => <FindingItem key={finding.id} finding={finding} onOpen={onOpen} />)}
               </ul>
             ) : (
               <p className="results-empty-note">No result stood out with enough confidence.</p>
@@ -321,13 +358,57 @@ export function KeyFindings({ groups = [], comparison = [], sample = false, find
   )
 }
 
+const SUMMARY_SIZE = 4
+
+// The few findings shown in the Overview: the largest model-vs-model difference first,
+// then the top finding of each model, then the next ones, up to SUMMARY_SIZE.
+function summaryFindings(groups, comparison) {
+  const picked = comparison.slice(0, groups.length > 1 ? 1 : 0)
+  for (let rank = 0; picked.length < SUMMARY_SIZE; rank += 1) {
+    const round = groups.map((group) => group.findings[rank]).filter(Boolean)
+    if (!round.length) break
+    picked.push(...round.slice(0, SUMMARY_SIZE - picked.length))
+  }
+  return picked
+}
+
+// Overview tab: a short list of the top findings and a link to the Findings tab.
+export function KeyFindingsSummary({ groups = [], comparison = [], sample = false, findings = [], onOpen, onShowAll }) {
+  const items = sample ? findings.slice(0, SUMMARY_SIZE) : summaryFindings(groups, comparison)
+  const multi = groups.length > 1
+  return (
+    <ChartCard
+      title="Key findings"
+      subtitle="The results that stand out most. Every finding is in the Findings tab."
+      className="results-findings"
+      sample={sample}
+      info={CHART_HELP.findings.short}
+      action={onShowAll && (
+        <Button size="small" color="inherit" endIcon={<ArrowForwardRounded />} onClick={onShowAll} className="results-card-link">
+          All findings
+        </Button>
+      )}
+    >
+      {items.length ? (
+        <ul className="results-findings-rich is-compact">
+          {items.map((finding) => <FindingItem key={finding.id} finding={finding} showModel={multi} onOpen={onOpen} />)}
+        </ul>
+      ) : (
+        <p className="results-empty-note">No result stood out with enough confidence.</p>
+      )}
+    </ChartCard>
+  )
+}
+
 // --------------------------------------------------------------------------- strengths
 
-export function StrengthsWeaknesses({ models, sample = false }) {
+// models: [{ id, name, color, strengths, weaknesses }]. onOpen(item, model, kind).
+export function StrengthsWeaknesses({ models, sample = false, onOpen }) {
   return (
     <ChartCard
       title="Strengths and weaknesses"
       sample={sample}
+      info={CHART_HELP.strengths.short}
       subtitle="Dimensions where each model stands out from its own profile, with the finding behind them."
     >
       <div className={`results-sw-grid${models.length > 1 ? ' is-multi' : ''}`}>
@@ -336,8 +417,8 @@ export function StrengthsWeaknesses({ models, sample = false }) {
             <header className="results-sw-header">
               <ModelName model={model} />
             </header>
-            <SwList kind="strong" items={model.strengths} sample={sample} />
-            <SwList kind="weak" items={model.weaknesses} sample={sample} />
+            <SwList kind="strong" items={model.strengths} model={model} onOpen={onOpen} />
+            <SwList kind="weak" items={model.weaknesses} model={model} onOpen={onOpen} />
             {!model.strengths.length && !model.weaknesses.length && (
               <p className="results-empty-note">No dimension stands out from the rest.</p>
             )}
@@ -348,7 +429,7 @@ export function StrengthsWeaknesses({ models, sample = false }) {
   )
 }
 
-function SwList({ kind, items, sample }) {
+function SwList({ kind, items, model, onOpen }) {
   if (!items?.length) return null
   const relative = items.every((item) => item.relative)
   const label = kind === 'strong'
@@ -363,16 +444,26 @@ function SwList({ kind, items, sample }) {
       <ul className="results-sw-list">
         {items.map((item) => {
           const interval = item.ci ? formatInterval({ low: item.ci[0], high: item.ci[1] }, 'score') : ''
-          return (
-            <li key={item.key ?? item.name} style={dimensionCssVars(item.key ?? item.name)}>
+          const content = (
+            <>
               <span className="results-sw-dimension">
-                {sample ? item.name : <a href={`#dim-${item.key}`} className="results-sw-link">{item.name}</a>}
+                <span className="results-sw-name">{item.name}</span>
                 <span className="results-num">
                   {formatScore(item.value)}
                   {interval && <span className="results-sw-ci"> ({interval})</span>}
                 </span>
               </span>
               <span className="results-sw-note">{item.finding ?? dimensionNote(item.name, kind)}</span>
+            </>
+          )
+          return (
+            <li key={item.key ?? item.name} style={dimensionCssVars(item.key ?? item.name)}>
+              {onOpen ? (
+                // The whole item is one button: it only holds text, so it stays valid HTML.
+                <button type="button" className="results-sw-item" onClick={() => onOpen(item, model, kind)}>
+                  {content}
+                </button>
+              ) : content}
             </li>
           )
         })}

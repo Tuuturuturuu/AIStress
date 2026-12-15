@@ -51,9 +51,3 @@ export function modelFamilyCssVars(model) {
   return { '--fam-fg': fg, '--fam-bg': bg, '--fam-border': border, '--fam-dot': dot }
 }
 
-// One-letter monogram from the model's display name.
-export function modelMonogram(model) {
-  const name = String(model?.name ?? model?.model_name ?? '')
-  const letter = name.match(/[a-z0-9]/i)
-  return letter ? letter[0].toUpperCase() : '?'
-}

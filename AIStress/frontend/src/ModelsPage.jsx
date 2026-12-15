@@ -30,7 +30,6 @@ import RefreshRounded from '@mui/icons-material/RefreshRounded'
 import SearchRounded from '@mui/icons-material/SearchRounded'
 import { useNavigate } from 'react-router-dom'
 import AppHeader from './AppHeader.jsx'
-import ModelFamilyMark from './ModelFamilyMark.jsx'
 import { modelFamilyCssVars } from './modelFamilies.js'
 import { QUANTIZATION_TONE, REASONING_TONE, isReasoningTag } from './tones.js'
 import { request } from './api.js'
@@ -539,7 +538,6 @@ function ModelsPage() {
             </div>
 
             <div className="model-details-heading">
-              <ModelFamilyMark model={selectedModel} size="lg" />
               <div className="model-details-heading-text">
                 <Typography variant="h4" component="h2" className="model-details-name">
                   {selectedModel.name}
@@ -732,7 +730,6 @@ function ModelCard({ model, status, showStatus, onOpen, compact = false }) {
       <CardContent className="model-card-content">
         <Box className="model-card-header">
           <Box className="model-card-title">
-            <ModelFamilyMark model={model} className="model-card-mark" />
             <Typography
               variant={compact ? 'subtitle1' : 'h6'}
               component="span"
@@ -799,7 +796,6 @@ function ModelTable({ models, statusByModel, externalStatusByModel, showStatus, 
             >
               <TableCell className="models-table-name-cell">
                 <span className="models-table-name-wrap">
-                  <ModelFamilyMark model={model} size="sm" />
                   <Typography variant="body2" fontWeight={700} className="models-table-name">
                     {model.name}
                   </Typography>

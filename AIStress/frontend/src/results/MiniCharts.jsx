@@ -5,7 +5,8 @@
 //   SerialPositionChart LineChart of recall by study position, with a list-length picker
 //   ReliabilityDiagram  stated confidence vs accuracy, with the perfect-calibration diagonal
 //   Heatmap             grid of 0–1 values in one blue ramp (needle depth × length, confusion)
-//   ChartFrame          title + "Table" toggle, so every chart has a table view
+//   ChartFrame          title + (i) "how to read it" tooltip + "Table" toggle, so every
+//                       chart has a table view
 //
 // Accessibility: each chart has an aria-label, every mark has a tooltip, and ChartFrame
 // offers the same numbers as a table. Text is never drawn in the model colors: the
@@ -15,6 +16,7 @@ import { useId, useState } from 'react'
 import { Tooltip } from '@mui/material'
 import { describeCell, lineTable } from './chartData.js'
 import { formatValue } from './format.js'
+import { InfoTip } from './HelpTips.jsx'
 
 const isNumber = (value) => typeof value === 'number' && Number.isFinite(value)
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
@@ -44,13 +46,17 @@ export function ChartTip({ title, rows = [], note }) {
   )
 }
 
-// Figure with a title and a Chart/Table switch. `table` = { columns: [..], rows: [[..]] }.
-export function ChartFrame({ title, table, children }) {
+// Figure with a title, an optional (i) tooltip (`info`: how to read the chart) and a
+// Chart/Table switch. `table` = { columns: [..], rows: [[..]] }.
+export function ChartFrame({ title, table, info, children }) {
   const [showTable, setShowTable] = useState(false)
   return (
     <figure className="rc-figure">
       <figcaption className="rc-figure-head">
-        <span className="rc-figure-title">{title}</span>
+        <span className="rc-figure-title">
+          {title}
+          <InfoTip title={info} />
+        </span>
         {table && (
           <button
             type="button"
@@ -327,7 +333,7 @@ export function LineChart({ x, lines, xFormat = String, yFormat = 'percent', yDo
 const SERIAL_NAME = /^(\d+)\s+words?,\s*(\w+)/i
 
 // Recall by study position for one list length; immediate = solid, distractor = dashed.
-export function SerialPositionChart({ title, perModel, models }) {
+export function SerialPositionChart({ title, perModel, models, info }) {
   const parsed = perModel.map((series) => (series?.series ?? []).map((line) => {
     const match = SERIAL_NAME.exec(line.name)
     return match ? { ...line, length: Number(match[1]), condition: match[2].toLowerCase() } : null
@@ -350,7 +356,7 @@ export function SerialPositionChart({ title, perModel, models }) {
     })))
 
   return (
-    <ChartFrame title={title} table={lineTable(x, lines, String, 'percent', 'Position')}>
+    <ChartFrame title={title} info={info} table={lineTable(x, lines, String, 'percent', 'Position')}>
       <div className="rc-serial-controls" role="group" aria-label="List length">
         {lengths.map((value) => (
           <button
@@ -385,7 +391,7 @@ const REL = { size: 230, pad: 44 }
 
 // perModel: the `calib.reliability_diagram` series of each model (bins with mean
 // confidence, accuracy and n). Points on the diagonal = perfectly calibrated.
-export function ReliabilityDiagram({ title, perModel, models }) {
+export function ReliabilityDiagram({ title, perModel, models, info }) {
   const points = perModel.map((series, modelIndex) => {
     const accuracy = series?.series?.find((line) => line.name === 'accuracy')
     const confidence = series?.series?.find((line) => line.name === 'confidence')
@@ -410,7 +416,7 @@ export function ReliabilityDiagram({ title, perModel, models }) {
   }
 
   return (
-    <ChartFrame title={title} table={table}>
+    <ChartFrame title={title} info={info} table={table}>
       <svg
         className="rc-svg rc-svg-square"
         viewBox={`0 0 ${REL.size} ${REL.size}`}

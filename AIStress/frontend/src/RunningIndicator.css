@@ -40,7 +40,8 @@
 }
 
 /* Soft ring that expands and fades around the dot while a run is in progress. */
-.running-pill.is-running .running-pill-dot::after {
+.running-pill.is-running .running-pill-dot::after,
+.results-notice.is-running .running-pill-dot::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -69,10 +70,96 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .running-pill.is-running .running-pill-dot::after {
+  .running-pill.is-running .running-pill-dot::after,
+  .results-notice.is-running .running-pill-dot::after {
     animation: none;
     display: none;
   }
+}
+
+/* "Results ready" notice, shown once a watched evaluation finishes (see resultNotices.js).
+   Same pill as above: a link to the results plus a small dismiss button. Color is again
+   limited to the dot (green when ready, blue pulsing while analyzing, gray when stopped). */
+
+.results-notice {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition: border-color 120ms ease;
+}
+
+.results-notice:hover {
+  border-color: var(--color-border-strong);
+}
+
+.results-notice-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: stretch;
+  padding: 0 6px 0 10px;
+  border-radius: 999px 0 0 999px;
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+
+.results-notice-link:hover {
+  background: var(--color-surface-muted);
+}
+
+.results-notice-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0 4px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.results-notice-dismiss:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+
+.results-notice-link:focus-visible,
+.results-notice-dismiss:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.results-notice-short {
+  display: none;
+}
+
+/* Screen-reader-only live region that announces the notice. */
+.running-indicator-live {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 /* Narrow screens: just the dot and the count (details stay in the tooltip). */
@@ -87,6 +174,20 @@
   }
 
   .running-pill-count {
+    display: inline;
+  }
+
+  /* The notice keeps a one-word label ("Ready", "Analyzing…", "Stopped"). */
+  .results-notice-link {
+    gap: 6px;
+    padding: 0 4px 0 9px;
+  }
+
+  .results-notice-text {
+    display: none;
+  }
+
+  .results-notice-short {
     display: inline;
   }
 }

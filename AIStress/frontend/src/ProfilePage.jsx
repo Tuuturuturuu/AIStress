@@ -34,7 +34,6 @@ import PersonOutlineRounded from '@mui/icons-material/PersonOutlineRounded'
 import PrivacyTipOutlined from '@mui/icons-material/PrivacyTipOutlined'
 import { ToneChip } from './Accents.jsx'
 import AppHeader from './AppHeader.jsx'
-import ModelFamilyMark from './ModelFamilyMark.jsx'
 import { apiUrl, request } from './api.js'
 import { useAuth } from './useAuth.js'
 import { useNavigate } from 'react-router-dom'
@@ -1362,7 +1361,6 @@ function APIConfigurationsPanel({ user }) {
                       {catalog.configurations.map((configuration) => (
                         <Box key={configuration.model_id} className="profile-row">
                           <Box className="profile-row-main profile-row-main--top">
-                            <ModelFamilyMark model={configuration} />
                             <Box className="profile-row-text">
                               <Typography fontWeight={600}>{configuration.model_name}</Typography>
                               <Typography variant="body2" color="text.secondary">
@@ -1568,7 +1566,6 @@ function APIConfigurationsPanel({ user }) {
                           <TableRow key={model.model_id}>
                             <TableCell>
                               <Box className="profile-model-cell">
-                                <ModelFamilyMark model={model} size="sm" />
                                 <Box className="profile-row-text">
                                   <Typography fontWeight={600}>{model.name}</Typography>
                                   <Typography variant="caption" color="text.secondary">
@@ -1657,7 +1654,6 @@ function APIConfigurationsPanel({ user }) {
                 return (
                   <Box key={model.name} className="profile-row">
                     <Box className="profile-row-main">
-                      <ModelFamilyMark model={model} />
                       <Box className="profile-row-text">
                         <Typography fontWeight={600}>{model.name}</Typography>
                         <Typography variant="body2" color="text.secondary">
