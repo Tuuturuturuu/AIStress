@@ -30,7 +30,7 @@ import ScienceOutlined from '@mui/icons-material/ScienceOutlined'
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom'
 import { request } from './api.js'
 import AppHeader from './AppHeader.jsx'
-import { formatDateTime, modeLabels, statusInfo } from './evaluations/statusLabels.js'
+import { formatDateTime, isStoppedBatch, modeLabels, statusInfo } from './evaluations/statusLabels.js'
 import SignInPrompt from './preview/SignInPrompt.jsx'
 import AnalysisStates from './results/AnalysisStates.jsx'
 import { buildViewModel } from './results/analysisModel.js'
@@ -413,6 +413,11 @@ function BatchAnalysis({ batch }) {
   }
 
   const multi = view.models.length > 1
+  // The report needs every model stopped and no analysis still on its way (the API
+  // answers 409 otherwise).
+  const reportReady = isStoppedBatch(batch)
+    && analysis.analysis?.status === 'TERMINADO'
+    && !(analysis.analysis?.evaluations ?? []).some((run) => ['PENDIENTE', 'EN_CALCULO'].includes(run.status))
   return (
     <Box component="section" aria-labelledby="results-analysis-title">
       <div className="results-analysis-heading">
@@ -469,7 +474,7 @@ function BatchAnalysis({ batch }) {
 
       <div className="results-stack">
         <StrengthsWeaknesses models={view.profiles} />
-        <ExportPanel batch={batch} multiModel={multi} />
+        <ExportPanel batch={batch} multiModel={multi} reportReady={reportReady} />
       </div>
       {actionError}
     </Box>

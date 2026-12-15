@@ -58,3 +58,9 @@ export function analysisExportPath(batchId, format, table) {
   if (format === 'csv' && table) params.set('table', table)
   return `${base(batchId)}/export?${params}`
 }
+
+// Download path of the analysis report (CU 6.3): format is 'pdf' or 'xlsx'.
+// 404 = no finished analysis yet; 409 = an evaluation or its analysis is still running.
+export function analysisReportPath(batchId, format) {
+  return `${base(batchId)}/report?${new URLSearchParams({ format })}`
+}

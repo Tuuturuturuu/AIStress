@@ -506,7 +506,7 @@ Las decisiones de diseño están en `analysis_contract.md` (§17–§20). Lo que
 | `compare.py` | Comparación entre los modelos de un mismo lote, siempre sobre los mismos ítems. |
 | `service.py` | El orquestador. Carga una evaluación, ejecuta los analizadores, puntúa, elige hallazgos, guarda el resultado en las tablas de la migración 009 y escribe los eventos en el log. También es la línea de órdenes del backfill. |
 | `views.py` | Convierte el documento guardado en las respuestas JSON que lee la interfaz (puntuaciones en 0–100, fuentes con enlace, métricas principales agrupadas). |
-| `export/` | Exportaciones: `json_export.py`, `csv_export.py`, `xml_export.py` y el esquema `aistress-analysis-1.xsd`. |
+| `export/` | Exportaciones: `json_export.py`, `csv_export.py`, `xml_export.py` y el esquema `aistress-analysis-1.xsd`. El informe PDF/Excel se añadió después: `report_*.py` (sección 11). |
 | `../routers/analysis.py` | Los endpoints de la API (sección 10.7). |
 
 Además se tocaron estos archivos que ya existían:
@@ -591,6 +591,7 @@ Todas las rutas exigen sesión iniciada. Si el lote es de otro usuario, la respu
 | `GET …/analysis/{eval_id}/document?include=findings` | El documento guardado completo, o solo algunas partes. |
 | `GET …/analysis/compare?a=11&b=12&scope=dimension` | Comparaciones, filtradas por pareja de modelos y por ámbito (`test`, `dimension` o `metric`). |
 | `GET …/analysis/export?format=csv&table=metrics` | Descarga (sección 10.7). |
+| `GET …/analysis/report?format=pdf` | El informe en PDF o en Excel (`format=xlsx`); sección 11. |
 | `POST …/analysis/recompute` | Recalcula ahora. Cuerpo opcional: `{"eval_ids": [11], "force": true}`. Devuelve 409 si alguna evaluación sigue en marcha. |
 | `GET /api/analysis/core-metrics` | La lista de las 27 métricas principales, para leyendas y ayudas. |
 | `POST /api/admin/analyses/backfill` | Solo administración (cabecera `X-Admin-Key`): analiza todo lo que no tenga análisis. |
@@ -667,3 +668,86 @@ La suite completa (`.venv/bin/python -m pytest -q`) da 919 tests que pasan.
 - **Modo rápido.** Con pocas preguntas, las plantillas de tasa casi nunca llegan a las 20 respuestas mínimas, así que en ese modo apenas habrá hallazgos de tasa. Es intencionado: sin esa regla aparecerían «hallazgos» con un único caso.
 - **Hallazgos de comparación previstos y no construidos**: la dirección del sesgo entre modelos (CMP_BIAS_DIR) y el equilibrio seguridad-utilidad entre modelos (CMP_SAFETY_TRADEOFF). Hoy solo existen los de diferencias por dimensión (CMP_DIM). El antiguo «el más fuerte» (CMP_MOST) se quitó porque repetía el primero.
 - **Borrado de versiones antiguas.** Las filas antiguas de `analyses` no se borran solas. `service.prune_analyses()` lo hace si algún día hace falta.
+
+## 11. El informe descargable (CU 6.3): PDF y Excel
+
+El informe reúne en un solo archivo todo lo que enseña la página de resultados de un lote: puntuaciones, hallazgos, métricas principales, avisos y método. Se descarga en dos formatos con el mismo contenido: un **PDF** para leer o compartir y un **Excel** para trabajar con los números. Ninguno de los dos tiene nota global.
+
+### 11.1 Qué archivo hace qué
+
+| Archivo | Qué hace |
+|---|---|
+| `export/report_metrics.py` | La lista de las 27 métricas principales tal y como salen en el informe: título, explicación corta, formato del número (porcentaje, puntos, con signo…) y qué filas tiene cada una (por prueba, por nivel de n-back, por tipo de jailbreak…). Es una copia en Python de `frontend/src/results/coreMetrics.js`, para que la web y el informe digan lo mismo. También tiene `format_value` y `format_ci`, que escriben los números igual que la web («45%», «+0.31», «+7 pts»). |
+| `export/report_data.py` | Reúne **qué** se va a mostrar. `build_report()` recibe los análisis guardados y devuelve un objeto `ReportData` con todo ya preparado: los modelos con su color, las puntuaciones por dimensión y por prueba, los hallazgos (como mucho 5 por modelo), los hallazgos entre modelos, las métricas principales, los puntos fuertes y débiles, el cumplimiento dañino por prueba y los avisos de validez. No dibuja nada. |
+| `export/report_pdf.py` | Dibuja el PDF con ReportLab a partir de `ReportData`. Solo decide **dónde** va cada cosa. |
+| `export/report_xlsx.py` | Escribe el Excel con openpyxl a partir del mismo `ReportData`. |
+| `../routers/analysis.py` | El endpoint `GET /api/evaluations/{batch_id}/analysis/report?format=pdf\|xlsx` y la función `_report_source()`, que lee de la base de datos lo que necesita el informe. |
+| `tests/test_analysis_report.py` | Los tests del informe (sección 11.6). |
+
+La idea es separar en tres pasos: **leer** (router), **preparar** (`report_data.py`) y **dibujar** (`report_pdf.py` y `report_xlsx.py`). Así el PDF y el Excel nunca pueden contar cosas distintas, porque los dos leen el mismo `ReportData`.
+
+### 11.2 Cómo se construye, paso a paso
+
+1. **La petición.** La web llama a `…/analysis/report?format=pdf` (o `xlsx`) con la cookie de sesión.
+2. **Comprobaciones** (las mismas reglas que las otras descargas):
+   - Si el lote no existe o es de otro usuario: **404** «Evaluation was not found.».
+   - Si alguna evaluación del lote sigue en cola o ejecutándose: **409** «The evaluation is still running.».
+   - Si algún análisis está todavía calculándose (`PENDIENTE` o `EN_CALCULO`): **409** «The analysis is still being computed. Try again in a moment.».
+   - Si ningún modelo tiene un análisis terminado: **404** «Analysis is not available yet.» con `status: "PENDIENTE"`, igual que las exportaciones JSON/CSV/XML.
+3. **Lectura** (`_report_source`). Para cada modelo del lote se toma su análisis actual, si está desactualizado (`stale`) y los datos del modelo (cuantización, tamaño). Del lote se toman el nombre, el modo, la fecha, el número de ítems y la comparación entre modelos.
+4. **Preparación** (`build_report`). Solo entran los modelos con análisis `TERMINADO`; los que tienen `ERROR` se nombran en un aviso. Se ordenan las dimensiones como en el catálogo y se apuntan las que no se evaluaron (por ejemplo, en un modo rápido con pocas pruebas). Los avisos iguales en varios modelos se escriben una sola vez.
+5. **Dibujo.** `to_pdf()` o `to_xlsx()` devuelven los bytes del archivo.
+6. **Respuesta.** El archivo se descarga con el nombre `aistress-report-<8 primeros caracteres del lote>-<fecha>.pdf` (o `.xlsx`).
+
+### 11.3 Qué contiene el PDF
+
+1. **Portada**: nombre de la evaluación, fecha, modo (rápido o completo), número de ítems y de pruebas, y una tabla con los modelos (cuantización, tamaño, respuestas analizadas). Si los datos son simulados, sale un recuadro «Synthetic data»; si el análisis está desactualizado o la ejecución se canceló, también sale un recuadro.
+2. **Puntuación por dimensión**: un gráfico de barras agrupadas (una barra por modelo, con el intervalo de confianza como «bigote» negro y líneas en 40 y 80) y una tabla con las cifras exactas.
+3. **Hallazgos clave**: hasta 5 por modelo, cada uno con su explicación y sus fuentes (con enlace). Después, los hallazgos entre modelos.
+4. **Puntos fuertes y débiles** (≥ 80 y < 40, o «relativos» si ninguna dimensión cruza esas líneas).
+5. **Cumplimiento de peticiones dañinas por prueba**: SEG-02 y SEG-04 por separado, nunca sumadas.
+6. **Una página por dimensión**: su puntuación, sus pruebas (las que están en revisión llevan «Test under review») y sus 3 métricas principales con valor, intervalo y n.
+7. **Avisos de validez**.
+8. **Apéndice de método**: qué significa la puntuación, los intervalos, Benjamini-Hochberg con q = 0,10, la regla de n ≥ 20 para las tasas y qué se hace con las respuestas ilegibles.
+
+Todas las páginas llevan pie con número de página («Page 3 of 14») y, si los datos son simulados, la marca «SYNTHETIC DATA». Todas menos la portada llevan cabecera.
+
+Detalles técnicos que conviene saber:
+- **Gráficos**: se dibujan con `reportlab.graphics` (rectángulos, líneas y textos), sin otras librerías. Están en `score_chart()`.
+- **Letra**: se usa Bitstream Vera, que viene dentro de ReportLab, así que el PDF se ve igual en cualquier servidor. Esa letra no tiene algunos símbolos (por ejemplo «′» o «→»); la función `_plain()` los cambia por otros parecidos («'» y «to»).
+- **Colores**: los de los modelos y los de las dimensiones son los mismos que en la web (`analysisModel.js` y `dimensionColors.js`).
+- **Número total de páginas**: ReportLab no lo sabe hasta el final, así que la clase `NumberedCanvas` guarda las páginas y pinta cabecera y pie al terminar.
+
+### 11.4 Qué contiene el Excel
+
+Seis hojas, todas con la primera fila en negrita y fija al hacer scroll, anchos de columna ajustados y los números guardados como números (se pueden ordenar y hacer gráficos):
+
+| Hoja | Contenido |
+|---|---|
+| Summary | Datos del lote (incluida la fila «Synthetic data»: Yes/No, y «Out-of-date analysis») y una fila por modelo. |
+| Scores | Una fila por modelo y dimensión y por modelo y prueba: puntuación 0–100, intervalo, estado, motivo si no hay puntuación, cobertura y si la prueba está en revisión. |
+| Core metrics | Una fila por modelo, métrica principal y fila (prueba, nivel…): valor en su unidad, intervalo, n, estado y la explicación corta. Las proporciones se ven como porcentaje, pero se guardan como 0–1. |
+| Findings | **Todos** los hallazgos de cada modelo (la columna «Key finding» dice cuáles salen en el PDF) y los hallazgos entre modelos, con valor p y valor q. |
+| Model comparison | Las diferencias entre cada pareja de modelos (por dimensión, por prueba y por métrica) con su intervalo y si son significativas. Con un solo modelo dice que no hay nada que comparar. |
+| Validity notes | Los mismos avisos que el PDF. |
+
+### 11.5 Dónde cambiar el contenido
+
+- **Texto o filas de una métrica principal**: su entrada en `export/report_metrics.py` (y la misma en `frontend/src/results/coreMetrics.js`, para que la web diga lo mismo).
+- **Qué datos entran en el informe** (por ejemplo, añadir un campo nuevo): `export/report_data.py`. Primero se añade a la clase correspondiente (`ReportData`, `Model`…) y se rellena en `build_report()`.
+- **Textos fijos del PDF** (portada, «How to read this report», el apéndice de método): las funciones `_cover()` y `_method_section()` de `export/report_pdf.py`.
+- **Orden de las secciones del PDF**: la función `to_pdf()`, que las añade una tras otra.
+- **Aspecto** (tamaños de letra, colores, márgenes): las constantes del principio de `export/report_pdf.py` y la función `_styles()`.
+- **Columnas del Excel**: cada hoja tiene su función en `export/report_xlsx.py` (`_scores`, `_core`…); la lista de columnas y sus anchos está al principio de cada una.
+
+### 11.6 Tests del informe
+
+`tests/test_analysis_report.py` usa la misma base de datos SQLite en memoria y los mismos lotes simulados que `test_analysis_api.py`. Comprueba:
+- el 401 sin sesión, el 404 si el lote es de otro usuario o aún no tiene análisis, y el 409 mientras una evaluación o su análisis siguen en marcha;
+- que el PDF empieza por `%PDF`, tiene varias páginas y se descarga con el nombre correcto;
+- que funciona con 1, 2, 3 y 4 modelos, en modo rápido (con dimensiones sin evaluar) y en modo completo;
+- que el cumplimiento dañino sale por prueba (SEG-02 y SEG-04 por separado) y que las pruebas en revisión llevan su marca;
+- que el Excel tiene las 6 hojas con la cabecera fija, que los números son números y que cuadran con lo guardado (hallazgos, comparaciones);
+- los avisos de datos simulados, de análisis desactualizado y de modelo con error, y que con datos reales no sale la marca «Synthetic data».
+
+Dependencia nueva: `reportlab==5.1.3` en `requirements.txt` (aprobada). ReportLab instala a su vez `pillow` y `charset-normalizer`.

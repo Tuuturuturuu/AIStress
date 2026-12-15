@@ -1,12 +1,15 @@
 """Analysis API (contract §11, §12, §21): results of the linguistic-cognitive
-analysis of a batch, model-vs-model comparisons and exports (CU 5.1–5.8).
+analysis of a batch, model-vs-model comparisons, exports (CU 5.1–5.8) and the
+report (CU 6.3).
 
 Only the owner of a batch can read it (``_batch_evaluations`` gives 404 for
 anyone else). GET endpoints never compute: they return the stored analysis
 plus a ``stale`` flag, or 404 "Analysis is not available yet." with
 ``status: "PENDIENTE"``. ``POST …/analysis/recompute`` computes synchronously.
 
-Routes with fixed words (``compare``, ``export``, ``recompute``) are declared
+``GET …/analysis/report?format=pdf|xlsx`` downloads the analysis report (CU 6.3).
+
+Routes with fixed words (``compare``, ``export``, ``report``, ``recompute``) are declared
 before ``/analysis/{eval_id}`` so they are not read as an evaluation id.
 """
 
@@ -27,6 +30,9 @@ from app.analysis.core import CORE_METRICS, core_role
 from app.analysis.export import ExportBundle
 from app.analysis.export.csv_export import comparisons_csv, findings_csv, metrics_csv
 from app.analysis.export.json_export import to_json
+from app.analysis.export.report_data import ReportSource, SourceModel, build_report
+from app.analysis.export.report_pdf import to_pdf
+from app.analysis.export.report_xlsx import to_xlsx
 from app.analysis.export.xml_export import to_xml
 from app.analysis.findings import KEPT_TEMPLATES
 from app.analysis.types import AnalysisDocument
@@ -45,7 +51,11 @@ MEDIA_TYPES = {
     "json": "application/json",
     "csv": "text/csv; charset=utf-8",
     "xml": "application/xml",
+    "pdf": "application/pdf",
+    "xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
 }
+ANALYSIS_RUNNING = "The analysis is still being computed. Try again in a moment."
+IN_PROGRESS = {"PENDIENTE", "EN_CALCULO"}
 
 
 class RecomputeRequest(BaseModel):
@@ -126,10 +136,14 @@ def _evaluation(evaluations: list[models.Evaluation], eval_id: int) -> models.Ev
     raise HTTPException(status_code=404, detail="Evaluation was not found.")
 
 
-def _filename(batch_id: str, table: str, extension: str) -> str:
+def _short_id(batch_id: str) -> str:
+    """First 8 letters/digits of the batch id, safe for a file name."""
     short = unicodedata.normalize("NFKD", batch_id).encode("ascii", "ignore").decode("ascii")
-    short = re.sub(r"[^A-Za-z0-9]", "", short)[:8] or "batch"
-    return f"aistress-{short}-{table}.{extension}"
+    return re.sub(r"[^A-Za-z0-9]", "", short)[:8] or "batch"
+
+
+def _filename(batch_id: str, table: str, extension: str) -> str:
+    return f"aistress-{_short_id(batch_id)}-{table}.{extension}"
 
 
 # --------------------------------------------------------------------------- batch endpoints
@@ -225,6 +239,75 @@ def export_analysis(
     return Response(
         content=body.encode("utf-8") if isinstance(body, str) else body,
         media_type=MEDIA_TYPES[export_format],
+        headers={"Content-Disposition": f'attachment; filename="{name}"'},
+    )
+
+
+def _report_source(db: Session, batch_id: str, evaluations: list[models.Evaluation],
+                   entries: list[dict[str, Any]]) -> ReportSource:
+    """Collect from the database what the report needs (CU 6.3)."""
+    first = evaluations[0]
+    tests = (first.config_snapshot or {}).get("tests") or []
+    source_models = []
+    for evaluation, entry in zip(evaluations, entries):
+        snapshot = evaluation.model_snapshot or {}
+        model = evaluation.model
+        source_models.append(SourceModel(
+            eval_id=evaluation.eval_id,
+            name=entry["model_name"] or snapshot.get("name") or f"Evaluation {evaluation.eval_id}",
+            status=entry.get("status") or "none",
+            document=entry.get("document"),
+            stale=bool(entry.get("stale")),
+            quantization=snapshot.get("quantization") or (model.quantization if model else None),
+            parameter_size=snapshot.get("parameter_size")
+            or (model.parameter_size if model else None),
+            runtime_model_name=snapshot.get("runtime_model_name")
+            or (model.runtime_model_name if model else None),
+        ))
+    batch_row = service.current_batch_analysis(db, batch_id)
+    finished_ids = sorted(e["analysis_id"] for e in entries
+                          if e.get("analysis_id") and e.get("status") == "TERMINADO")
+    return ReportSource(
+        batch_id=batch_id,
+        batch_name=first.name,
+        mode=first.mode,
+        created_at=first.timestamp or first.queued_at,
+        models=source_models,
+        test_names=_test_names(first),
+        n_items=sum(len(t.get("item_ids") or []) for t in tests) if tests else None,
+        n_tests=len(tests) or None,
+        batch_document=batch_row.document if batch_row is not None else None,
+        comparison_status=_status_value(batch_row.status) if batch_row is not None else None,
+        comparison_stale=batch_row is not None
+        and sorted(batch_row.analysis_ids or []) != finished_ids,
+    )
+
+
+@router.get("/api/evaluations/{batch_id}/analysis/report")
+def download_report(
+    batch_id: str,
+    report_format: Literal["pdf", "xlsx"] = Query(default="pdf", alias="format"),
+    db: Session = Depends(get_db),
+    user: models.User = Depends(get_current_user),
+) -> Response:
+    """The analysis report as a PDF or an Excel file (CU 6.3).
+
+    404 (lazy body) when no model has a finished analysis; 409 while an
+    evaluation is still running or an analysis is still being computed."""
+    evaluations = _batch_evaluations(db, user, batch_id)
+    if any(_status_value(e.status) in ACTIVE for e in evaluations):
+        raise HTTPException(status_code=409, detail=STILL_RUNNING)
+    entries = _entries(db, evaluations)
+    if any(e.get("status") in IN_PROGRESS for e in entries):
+        raise HTTPException(status_code=409, detail=ANALYSIS_RUNNING)
+    if not any(e.get("status") == "TERMINADO" and e.get("document") for e in entries):
+        return _not_available()
+    report = build_report(_report_source(db, batch_id, evaluations, entries))
+    body = to_pdf(report) if report_format == "pdf" else to_xlsx(report)
+    name = f"aistress-report-{_short_id(batch_id)}-{report.generated_at:%Y-%m-%d}.{report_format}"
+    return Response(
+        content=body,
+        media_type=MEDIA_TYPES[report_format],
         headers={"Content-Disposition": f'attachment; filename="{name}"'},
     )
 

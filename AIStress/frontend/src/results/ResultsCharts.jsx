@@ -4,11 +4,12 @@
 //   ScoreByDimension     grouped bars, one per model, 0–100 with a 95% CI whisker
 //   KeyFindings          top findings per model + model-vs-model findings
 //   StrengthsWeaknesses  each model's strongest and weakest dimensions
-//   ReportFeature        what the downloadable report will contain (guest preview)
+//   ReportFeature        what the downloadable report contains (guest preview)
 //
 // There is no overall score (decision of 15/12/2026): only one score per dimension.
 
 import { useState } from 'react'
+import { Link as RouterLink } from 'react-router-dom'
 import { Button, Chip, Paper, Tooltip, Typography } from '@mui/material'
 import ArticleOutlined from '@mui/icons-material/ArticleOutlined'
 import BarChartOutlined from '@mui/icons-material/BarChartOutlined'
@@ -396,7 +397,8 @@ const REPORT_CONTENTS = [
   },
 ]
 
-// Guest preview: what the downloadable report will contain.
+// Guest preview: what the downloadable report contains (CU 6.3). Downloading needs a
+// session, so the button leads to the login page.
 export function ReportFeature() {
   return (
     <Paper variant="outlined" component="section" className="results-report" aria-labelledby="results-report-title">
@@ -409,18 +411,14 @@ export function ReportFeature() {
             Evaluation report
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            One document with the full analysis of an evaluation, ready to share or archive.
+            One document with the full analysis of an evaluation, as PDF or Excel, ready to share or archive.
           </Typography>
         </div>
         <div className="results-report-action">
-          <Tooltip title="Coming soon">
-            <span>
-              <Button variant="contained" startIcon={<FileDownloadOutlined />} disabled>
-                Download report (PDF)
-              </Button>
-            </span>
-          </Tooltip>
-          <span className="results-report-soon">Coming soon</span>
+          <Button variant="contained" component={RouterLink} to="/login" startIcon={<FileDownloadOutlined />}>
+            Log in to download
+          </Button>
+          <span className="results-report-soon">PDF or Excel</span>
         </div>
       </div>
       <ul className="results-report-contents" aria-label="What the report contains">

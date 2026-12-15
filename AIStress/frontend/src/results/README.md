@@ -10,6 +10,9 @@ mano: no se usa ninguna librería de gráficos.
 ## Reglas que respeta la página
 
 - **No hay puntuación global.** Solo una puntuación de 0 a 100 por dimensión.
+- **El informe PDF/Excel lo genera el backend** (`GET …/analysis/report?format=pdf|xlsx`,
+  ver `backend/app/analysis/README.md`, sección 11). La web solo lo descarga con
+  `downloadFile` de `../api.js`, igual que las demás descargas.
 - **Solo se muestran las 27 métricas principales** (contrato §19). El resto de métricas
   está solo en las descargas (JSON, CSV, XML).
 - **El cumplimiento de peticiones dañinas se muestra por test** (SEG-02 directo, SEG-04
@@ -27,17 +30,17 @@ mano: no se usa ninguna librería de gráficos.
 |---|---|
 | `../ResultsPage.jsx` | La página. Sin sesión muestra la vista previa con datos de ejemplo. Con sesión carga las evaluaciones terminadas, el selector de evaluación (`BatchPicker`) y el análisis (`BatchAnalysis`). |
 | `useBatchAnalysis.js` | Hook que pide el análisis a la API y decide el estado: `loading`, `pending` (se está calculando; consulta cada 3 s), `missing` (evaluación antigua sin análisis: botón "Analyze now"), `error` (el análisis falló: botón "Recompute"), `failed` (no se pudo cargar) o `ready`. También expone `recompute()`. |
-| `analysisApi.js` | Las llamadas HTTP: análisis del lote, vista de cada modelo, recalcular y la URL de exportación. Un 404 "Analysis is not available yet." se convierte en el estado `missing`. |
+| `analysisApi.js` | Las llamadas HTTP: análisis del lote, vista de cada modelo, recalcular y las URL de exportación y del informe (`analysisReportPath`). Un 404 "Analysis is not available yet." se convierte en el estado `missing`. |
 | `analysisModel.js` | El adaptador. Convierte las respuestas de la API en un único objeto (`buildViewModel`) que los componentes solo tienen que pintar: modelos con su color, puntuaciones por dimensión, secciones con sus métricas, hallazgos, fortalezas, notas de validez… Ningún componente lee la API directamente. |
 | `coreMetrics.js` | El registro de las 27 métricas principales: título, explicación de una línea, formato, tests, de dónde sacar los números (`rows`), escala del eje y gráfico extra opcional (`chart`). **Es el único archivo que hay que tocar para cambiar qué se muestra en una tarjeta.** |
 | `format.js` | Cómo se escriben los números: porcentajes, puntos ("+7 pts"), signo menos tipográfico, intervalos de confianza, fechas y las etiquetas de tamaño del efecto. |
-| `ResultsCharts.jsx` | Las tarjetas grandes: `ScoreByDimension` (barras por modelo con bigotes del IC), `KeyFindings` (hallazgos con "Possible explanation" y fuentes), `StrengthsWeaknesses` y `ReportFeature` (vista previa del informe PDF, aún no disponible). |
+| `ResultsCharts.jsx` | Las tarjetas grandes: `ScoreByDimension` (barras por modelo con bigotes del IC), `KeyFindings` (hallazgos con "Possible explanation" y fuentes), `StrengthsWeaknesses` y `ReportFeature` (vista previa del informe para quien no ha iniciado sesión: su botón lleva a "Log in"). |
 | `ProfileRadar.jsx` | El radar del perfil cognitivo (una forma por modelo). |
 | `DimensionSections.jsx` | La parte "By dimension": filtro por dimensión y por test (CU 6.5), una sección plegable por dimensión con sus tests, notas de validez y las 3 tarjetas de métricas (`CoreMetricCard`). También `DraftChip` y `BandChip`. |
 | `MiniCharts.jsx` | Los gráficos pequeños de las tarjetas: `ForestPlot` (punto + intervalo por modelo y fila), `LineChart`, `SerialPositionChart`, `ReliabilityDiagram` y `Heatmap`. Todos tienen tooltip y un botón "Table" con los datos exactos (`ChartFrame`). |
 | `chartData.js` | Funciones que preparan las tablas de los gráficos (separadas para que el linter no se queje). |
 | `AnalysisStates.jsx` | Lo que se ve cuando todavía no hay análisis: calculando, sin analizar, error. |
-| `ExportPanel.jsx` | El bloque "Download" (CU 5.8): análisis en JSON / CSV / XML, datos en bruto (CU 6.4, reutiliza `ExportMenu`) y el botón deshabilitado "Download report (PDF)" con "Coming soon". |
+| `ExportPanel.jsx` | El bloque "Download" (CU 5.8): análisis en JSON / CSV / XML, datos en bruto (CU 6.4, reutiliza `ExportMenu`) y el informe (CU 6.3) con los botones "Download PDF report" y "Download Excel report". Mientras se prepara el archivo el botón muestra un círculo de carga; si falla, sale un aviso rojo abajo. Los botones están desactivados (`reportReady`) hasta que todos los modelos han terminado y ningún análisis se está calculando. |
 | `sampleAnalysis.js` | Datos de ejemplo, solo para la vista previa sin sesión. |
 | `results.css` | Estilos. Prefijos: `results-*` (tarjetas generales), `rm-*` (secciones y tarjetas de métricas), `rc-*` (gráficos pequeños). |
 

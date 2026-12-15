@@ -6,3 +6,4 @@ email-validator>=2.2,<3.0
 cryptography>=44,<47
 python-multipart>=0.0.20,<1.0
 openpyxl==3.1.5
+reportlab==5.1.3
