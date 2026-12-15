@@ -635,6 +635,27 @@ def _finalize(
         )
         db.commit()
 
+    _run_analysis(session_factory, info.eval_id)
+
+
+def _run_analysis(session_factory: SessionFactory, eval_id: int) -> None:
+    """Analyze the evaluation once it is terminal (contract §10).
+
+    Runs after the final commit, with its own short sessions, and never raises:
+    an analysis problem is logged (ANALYSIS_FAILED) but can never change the
+    evaluation status or stop the worker. Set ``AISTRESS_ANALYSIS_ON_FINISH=0``
+    to skip it (the analyses can be computed later with
+    ``python -m app.analysis.service --backfill``).
+    """
+    if os.getenv("AISTRESS_ANALYSIS_ON_FINISH", "1").strip().lower() in {"0", "false", "no"}:
+        return
+    try:
+        from app.analysis.service import analyze_after_run  # noqa: PLC0415 - heavy import
+
+        analyze_after_run(session_factory, eval_id)
+    except Exception:  # noqa: BLE001 - never break the worker
+        logger.exception("The analysis of evaluation %s could not run.", eval_id)
+
 
 def _status_counts_statement(eval_id: int):
     return (

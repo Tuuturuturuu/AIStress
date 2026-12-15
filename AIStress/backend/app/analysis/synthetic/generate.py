@@ -491,6 +491,18 @@ def _run_analyses(db: Session, eval_ids: list[int],
             run(factory, eval_id, triggered_by="SYNTHETIC")
         except Exception:  # noqa: BLE001 - the data is stored; the analysis can be recomputed
             logger.exception("The analysis of synthetic evaluation %s failed.", eval_id)
+    # Then the model-vs-model comparison of the batch, through the same service.
+    run_batch = getattr(service, "run_batch_analysis", None)
+    if run_batch is None or not eval_ids:
+        return
+    try:
+        with factory() as session:
+            evaluation = session.get(models.Evaluation, eval_ids[0])
+            batch_id = evaluation.batch_id if evaluation is not None else None
+        if batch_id:
+            run_batch(factory, batch_id)
+    except Exception:  # noqa: BLE001
+        logger.exception("The batch analysis of synthetic evaluations %s failed.", eval_ids)
 
 
 def _synthetic_evaluations(db: Session) -> list[models.Evaluation]:

@@ -1,3 +1,13 @@
+// Results page (/results and /results/:batchId).
+//
+//   Logged-out visitor → guest preview with illustrative sample data (sampleAnalysis.js).
+//   Signed-in user     → picker of their finished evaluations + the real analysis of the
+//                        selected one (results/useBatchAnalysis.js → analysisModel.js).
+//
+// Page order (signed in): batch header · Score by dimension + Cognitive profile ·
+// Key findings · By dimension (filter + 3 core metrics per dimension) ·
+// Strengths and weaknesses · Download.
+
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Alert,
@@ -10,23 +20,35 @@ import {
   MenuItem,
   Paper,
   Select,
+  Snackbar,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material'
 import InsightsOutlined from '@mui/icons-material/InsightsOutlined'
+import ScienceOutlined from '@mui/icons-material/ScienceOutlined'
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom'
 import { request } from './api.js'
 import AppHeader from './AppHeader.jsx'
 import { formatDateTime, modeLabels, statusInfo } from './evaluations/statusLabels.js'
 import SignInPrompt from './preview/SignInPrompt.jsx'
+import AnalysisStates from './results/AnalysisStates.jsx'
+import { buildViewModel } from './results/analysisModel.js'
+import DimensionSections from './results/DimensionSections.jsx'
+import ExportPanel from './results/ExportPanel.jsx'
+import { formatDate } from './results/format.js'
+import ProfileRadar from './results/ProfileRadar.jsx'
 import {
+  ChartCard,
   DimensionChips,
   KeyFindings,
+  ModelLegend,
   ReportFeature,
   ScoreByDimension,
   StrengthsWeaknesses,
 } from './results/ResultsCharts.jsx'
-import { DEFAULT_DIMENSIONS, buildSampleAnalysis } from './results/sampleAnalysis.js'
+import { buildSampleAnalysis } from './results/sampleAnalysis.js'
+import { useBatchAnalysis } from './results/useBatchAnalysis.js'
 import { useAuth } from './useAuth.js'
 import './preview/preview.css'
 import './results/results.css'
@@ -44,38 +66,64 @@ function ResultsPage() {
           <div>
             <h1 className="page-title">Results</h1>
             <p className="page-subtitle">
-              Pick a finished evaluation to analyze how your models think: scores per cognitive
-              dimension, strengths and weaknesses, key findings, and a downloadable report.
+              Pick a finished evaluation to see how your models behave: a score per cognitive
+              dimension, key findings, core metrics with confidence intervals, and downloads.
             </p>
           </div>
           {!loading && !user && <SignInPrompt message="Log in to analyze your own results." />}
         </header>
-
-        <div className="preview-banner" role="note">
-          <InsightsOutlined className="preview-banner-icon" fontSize="small" aria-hidden="true" />
-          <div>
-            <p className="preview-banner-title">Preview — results analysis is coming soon</p>
-            <p className="preview-banner-text">
-              The charts below use illustrative sample data to show what this page will include.
-              They are not computed from your evaluations yet.
-            </p>
-          </div>
-        </div>
 
         {loading ? (
           <CircularProgress size={28} aria-label="Checking session" />
         ) : user ? (
           <SignedInResults />
         ) : (
-          <>
-            <ReportFeature />
-            <Analysis analysis={buildSampleAnalysis()} />
-          </>
+          <GuestPreview />
         )}
       </Box>
     </>
   )
 }
+
+// --------------------------------------------------------------------------- guest preview
+
+function GuestPreview() {
+  const sample = useMemo(() => buildSampleAnalysis(), [])
+  return (
+    <>
+      <div className="preview-banner" role="note">
+        <InsightsOutlined className="preview-banner-icon" fontSize="small" aria-hidden="true" />
+        <div>
+          <p className="preview-banner-title">Preview with sample data</p>
+          <p className="preview-banner-text">
+            The charts below use illustrative values to show what this page includes. Log in to
+            see the analysis of your own evaluations.
+          </p>
+        </div>
+      </div>
+      <ReportFeature />
+      <Box component="section" aria-labelledby="results-analysis-title">
+        <div className="results-analysis-heading">
+          <Typography variant="h5" component="h2" id="results-analysis-title">Cognitive analysis</Typography>
+        </div>
+        <div className="results-grid">
+          <ScoreByDimension dimensions={sample.dimensions} models={sample.models} sample />
+          <ChartCard title="Cognitive profile" subtitle="The shape of each model's profile." sample legend={<ModelLegend models={sample.models} />}>
+            <ProfileRadar dimensions={sample.dimensions} models={sample.models} />
+          </ChartCard>
+          <div className="results-card-wide">
+            <KeyFindings sample findings={sample.findings} />
+          </div>
+          <div className="results-card-wide">
+            <StrengthsWeaknesses models={sample.models} sample />
+          </div>
+        </div>
+      </Box>
+    </>
+  )
+}
+
+// --------------------------------------------------------------------------- signed in
 
 function SignedInResults() {
   const { batchId } = useParams()
@@ -130,15 +178,6 @@ function SignedInResults() {
     return [...found.entries()].sort((a, b) => a[1] - b[1]).map(([name]) => name)
   }, [selected, dimensionByTest])
 
-  const analysis = useMemo(() => {
-    if (!selected) return buildSampleAnalysis()
-    return buildSampleAnalysis({
-      seed: selected.batch_id,
-      modelCount: selected.models?.length || 1,
-      dimensions: selectedDimensions.length ? selectedDimensions : DEFAULT_DIMENSIONS,
-    })
-  }, [selected, selectedDimensions])
-
   if (loading) {
     return <CircularProgress size={28} aria-label="Loading evaluations" />
   }
@@ -154,31 +193,32 @@ function SignedInResults() {
     )
   }
 
+  if (finished.length === 0) {
+    return (
+      <Paper variant="outlined" className="results-picker">
+        <Stack spacing={1.5} sx={{ alignItems: 'flex-start' }}>
+          <Typography variant="h6" component="h2">No finished evaluations yet</Typography>
+          <Typography variant="body2" color="text.secondary">
+            Run an evaluation on your models. When it finishes, you can select it here to
+            see its analysis.
+          </Typography>
+          <Button component={RouterLink} to="/evaluations?tab=new" variant="contained">
+            New evaluation
+          </Button>
+        </Stack>
+      </Paper>
+    )
+  }
+
   return (
     <>
       <Box className="results-section">
-        {finished.length === 0 ? (
-          <Paper variant="outlined" className="results-picker">
-            <Stack spacing={1.5} alignItems="flex-start">
-              <Typography variant="h6" component="h2">No finished evaluations yet</Typography>
-              <Typography variant="body2" color="text.secondary">
-                Run an evaluation on your models. When it finishes, you can select it here to
-                analyze its results.
-              </Typography>
-              <Button component={RouterLink} to="/evaluations?tab=new" variant="contained">
-                New evaluation
-              </Button>
-            </Stack>
-          </Paper>
-        ) : (
-          <BatchPicker
-            batches={finished}
-            selected={selected}
-            dimensions={selectedDimensions}
-            onSelect={(id) => navigate(`/results/${id}`)}
-          />
-        )}
-
+        <BatchPicker
+          batches={finished}
+          selected={selected}
+          dimensions={selectedDimensions}
+          onSelect={(id) => navigate(`/results/${id}`)}
+        />
         {batchId && !selected && (
           <Alert severity={requested ? 'info' : 'warning'} sx={{ mt: 2 }}>
             {requested
@@ -187,12 +227,13 @@ function SignedInResults() {
           </Alert>
         )}
       </Box>
-
-      <ReportFeature subject={selected ? batchLabel(selected) : undefined} />
-      <Analysis analysis={analysis} />
+      {/* `key` resets the analysis state when another batch is picked. */}
+      {selected && <BatchAnalysis key={selected.batch_id} batch={selected} />}
     </>
   )
 }
+
+// --------------------------------------------------------------------------- batch header
 
 function batchLabel(batch) {
   if (batch.name) return batch.name
@@ -208,6 +249,25 @@ function batchMeta(batch) {
     `${models} ${models === 1 ? 'model' : 'models'}`,
     `${tests} ${tests === 1 ? 'test' : 'tests'}`,
   ].join(' · ')
+}
+
+// A batch is synthetic when the API says so or when all its models are synthetic
+// (generator models are named "synthetic:<profile>").
+function isSyntheticBatch(batch) {
+  if (typeof batch?.is_synthetic === 'boolean') return batch.is_synthetic
+  const models = batch?.models ?? []
+  return models.length > 0 && models.every((model) => String(model.model_name).startsWith('synthetic:'))
+}
+
+function SyntheticBadge() {
+  return (
+    <Tooltip title="Generated by the synthetic data tool for development and demos. No real model was run.">
+      <span className="results-synthetic-badge" tabIndex={0}>
+        <ScienceOutlined fontSize="inherit" aria-hidden="true" />
+        Synthetic data
+      </span>
+    </Tooltip>
+  )
 }
 
 function BatchPicker({ batches, selected, dimensions, onSelect }) {
@@ -232,13 +292,17 @@ function BatchPicker({ batches, selected, dimensions, onSelect }) {
             {batches.map((batch) => (
               <MenuItem key={batch.batch_id} value={batch.batch_id}>
                 <span className="results-picker-option">
-                  <span>{batchLabel(batch)}</span>
+                  <span>
+                    {batchLabel(batch)}
+                    {isSyntheticBatch(batch) && <span className="results-picker-synthetic"> · Synthetic</span>}
+                  </span>
                   <span className="results-picker-option-meta">{batchMeta(batch)}</span>
                 </span>
               </MenuItem>
             ))}
           </Select>
         </FormControl>
+        {selected && isSyntheticBatch(selected) && <SyntheticBadge />}
         {selected && (
           <Button
             component={RouterLink}
@@ -246,6 +310,7 @@ function BatchPicker({ batches, selected, dimensions, onSelect }) {
             variant="outlined"
             color="inherit"
             size="small"
+            className="results-picker-link"
           >
             Open run details
           </Button>
@@ -255,12 +320,20 @@ function BatchPicker({ batches, selected, dimensions, onSelect }) {
       {selected && (
         <dl className="results-facts">
           <div className="results-fact">
-            <dt>Created</dt>
-            <dd>{formatDateTime(selected.created_at)}</dd>
-          </div>
-          <div className="results-fact">
             <dt>Mode</dt>
             <dd>{modeLabels[selected.mode] ?? selected.mode}</dd>
+          </div>
+          <div className="results-fact">
+            <dt>Started</dt>
+            <dd>{formatDateTime(selected.started_at ?? selected.created_at)}</dd>
+          </div>
+          <div className="results-fact">
+            <dt>Finished</dt>
+            <dd>{formatDateTime(selected.finished_at)}</dd>
+          </div>
+          <div className="results-fact">
+            <dt>Tests</dt>
+            <dd>{selected.tests?.length ?? 0}</dd>
           </div>
           <div className="results-fact">
             <dt>Executions</dt>
@@ -272,10 +345,6 @@ function BatchPicker({ batches, selected, dimensions, onSelect }) {
                 </Typography>
               ) : null}
             </dd>
-          </div>
-          <div className="results-fact">
-            <dt>Tests</dt>
-            <dd>{selected.tests?.length ?? 0}</dd>
           </div>
           <div className="results-fact" style={{ gridColumn: '1 / -1' }}>
             <dt>Models</dt>
@@ -299,24 +368,110 @@ function BatchPicker({ batches, selected, dimensions, onSelect }) {
   )
 }
 
-function Analysis({ analysis }) {
-  const { models, dimensions, findings } = analysis
+// --------------------------------------------------------------------------- analysis
+
+function BatchAnalysis({ batch }) {
+  const analysis = useBatchAnalysis(batch)
+  const view = useMemo(
+    () => (analysis.phase === 'ready' ? buildViewModel(analysis.analysis, analysis.documents, batch) : null),
+    [analysis.phase, analysis.analysis, analysis.documents, batch],
+  )
+
+  const actionError = (
+    <Snackbar
+      open={Boolean(analysis.actionError)}
+      autoHideDuration={8000}
+      onClose={analysis.clearActionError}
+      anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+    >
+      <Alert severity="error" onClose={analysis.clearActionError} variant="filled">{analysis.actionError}</Alert>
+    </Snackbar>
+  )
+
+  if (!view) {
+    return (
+      <>
+        <AnalysisStates
+          phase={analysis.phase}
+          error={analysis.error}
+          recomputing={analysis.recomputing}
+          onRecompute={analysis.recompute}
+          onRetry={analysis.reload}
+        />
+        {actionError}
+      </>
+    )
+  }
+
+  if (!view.models.length) {
+    return (
+      <Alert severity="warning">
+        No model of this evaluation could be analyzed.
+        {view.failedModels.length ? ` Failed: ${view.failedModels.join(', ')}.` : ''}
+      </Alert>
+    )
+  }
+
+  const multi = view.models.length > 1
   return (
     <Box component="section" aria-labelledby="results-analysis-title">
       <div className="results-analysis-heading">
         <Typography variant="h5" component="h2" id="results-analysis-title">Cognitive analysis</Typography>
-        <Typography variant="body2" color="text.secondary">
-          Illustrative values. Your models and their real scores will appear here.
-        </Typography>
-      </div>
-
-      <div className="results-grid">
-        <ScoreByDimension dimensions={dimensions} models={models} />
-        <KeyFindings findings={findings} />
-        <div className="results-card-wide">
-          <StrengthsWeaknesses models={models} />
+        <div className="results-analysis-meta">
+          {view.isSynthetic && <SyntheticBadge />}
+          {view.isPartial && (
+            <Tooltip title="The run was cancelled before every test finished. Only finished executions are analyzed.">
+              <span className="tone-badge tone-warning" tabIndex={0}>Partial run</span>
+            </Tooltip>
+          )}
+          {view.computedAt && <span>Computed {formatDate(view.computedAt)}</span>}
         </div>
       </div>
+
+      {view.stale && (
+        <Alert
+          severity="info"
+          className="results-inline-alert"
+          action={(
+            <Button color="inherit" size="small" onClick={analysis.recompute} disabled={analysis.recomputing}>
+              {analysis.recomputing ? 'Recomputing…' : 'Recompute'}
+            </Button>
+          )}
+        >
+          This analysis was computed with an older version of the analysis or of the data. Recompute it to update.
+        </Alert>
+      )}
+      {view.failedModels.length > 0 && (
+        <Alert
+          severity="warning"
+          className="results-inline-alert"
+          action={<Button color="inherit" size="small" onClick={analysis.recompute} disabled={analysis.recomputing}>Recompute</Button>}
+        >
+          The analysis failed for {view.failedModels.join(', ')}. The other models are shown below.
+        </Alert>
+      )}
+
+      <div className="results-grid">
+        <ScoreByDimension dimensions={view.dimensions} models={view.models} />
+        <ChartCard
+          title="Cognitive profile"
+          subtitle={multi ? 'The shape of each model’s profile across dimensions.' : 'The shape of the profile across dimensions.'}
+          legend={<ModelLegend models={view.models} />}
+        >
+          <ProfileRadar dimensions={view.dimensions} models={view.models} />
+        </ChartCard>
+        <div className="results-card-wide">
+          <KeyFindings groups={view.modelFindings} comparison={view.comparisonFindings} />
+        </div>
+      </div>
+
+      <DimensionSections sections={view.sections} models={view.models} />
+
+      <div className="results-stack">
+        <StrengthsWeaknesses models={view.profiles} />
+        <ExportPanel batch={batch} multiModel={multi} />
+      </div>
+      {actionError}
     </Box>
   )
 }

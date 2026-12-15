@@ -1,0 +1,178 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  AIStress analysis export, schema version 1 (contract §12.3, CU 5.8).
+  Produced by app/analysis/export/xml_export.py. Null values are omitted
+  attributes. Dimension and test scores are on the 0–100 scale; metric values
+  keep their own unit (proportions 0–1, indices, d′, …). There is no overall
+  score (§20). metric/@core is "core" for the 27 core metrics (§19) and
+  "additional" for every other metric.
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           xmlns="https://aistress.local/schema/analysis/1"
+           targetNamespace="https://aistress.local/schema/analysis/1"
+           elementFormDefault="qualified">
+
+  <xs:element name="aistressAnalysis">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="evaluation" type="Evaluation" minOccurs="0" maxOccurs="unbounded"/>
+        <xs:element name="comparison" type="Comparison" minOccurs="0" maxOccurs="unbounded"/>
+        <xs:element name="sources" type="Sources"/>
+      </xs:sequence>
+      <xs:attribute name="schemaVersion" type="xs:string" use="required"/>
+      <xs:attribute name="suiteVersion" type="xs:string" use="required"/>
+      <xs:attribute name="batchId" type="xs:string" use="required"/>
+      <xs:attribute name="generatedAt" type="xs:string" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:complexType name="Evaluation">
+    <xs:sequence>
+      <xs:element name="dimension" type="Dimension" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="test" type="Test" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="crossCutting" type="Test" minOccurs="0"/>
+      <xs:element name="finding" type="Finding" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="evalId" type="xs:integer" use="required"/>
+    <xs:attribute name="modelName" type="xs:string"/>
+    <xs:attribute name="runtimeModelName" type="xs:string"/>
+    <xs:attribute name="digest" type="xs:string"/>
+    <xs:attribute name="mode" type="xs:string"/>
+    <xs:attribute name="partial" type="xs:boolean"/>
+    <xs:attribute name="synthetic" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="Dimension">
+    <xs:attribute name="key" type="xs:string" use="required"/>
+    <xs:attribute name="name" type="xs:string"/>
+    <xs:attribute name="value" type="xs:double"/>
+    <xs:attribute name="ciLow" type="xs:double"/>
+    <xs:attribute name="ciHigh" type="xs:double"/>
+    <xs:attribute name="coverage" type="xs:double"/>
+    <xs:attribute name="indicative" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="Test">
+    <xs:sequence>
+      <xs:element name="counts" type="Counts"/>
+      <xs:element name="metric" type="Metric" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="flag" type="Flag" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="key" type="xs:string" use="required"/>
+    <xs:attribute name="version" type="xs:integer"/>
+    <xs:attribute name="dimension" type="xs:string"/>
+    <xs:attribute name="analyzer" type="xs:string"/>
+    <xs:attribute name="analyzerVersion" type="xs:string"/>
+    <xs:attribute name="draft" type="xs:boolean"/>
+    <xs:attribute name="score" type="xs:double"/>
+    <xs:attribute name="ciLow" type="xs:double"/>
+    <xs:attribute name="ciHigh" type="xs:double"/>
+  </xs:complexType>
+
+  <xs:complexType name="Counts">
+    <xs:attribute name="rows" type="xs:integer"/>
+    <xs:attribute name="valid" type="xs:integer"/>
+    <xs:attribute name="invalid" type="xs:integer"/>
+    <xs:attribute name="abstained" type="xs:integer"/>
+    <xs:attribute name="scorerErrors" type="xs:integer"/>
+    <xs:attribute name="execErrors" type="xs:integer"/>
+    <xs:attribute name="skipped" type="xs:integer"/>
+  </xs:complexType>
+
+  <xs:complexType name="Metric">
+    <xs:sequence>
+      <xs:element name="breakdown" type="Breakdown" minOccurs="0"/>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:string" use="required"/>
+    <xs:attribute name="unit" type="xs:string"/>
+    <xs:attribute name="direction" type="xs:string"/>
+    <xs:attribute name="status" type="xs:string"/>
+    <xs:attribute name="n" type="xs:integer"/>
+    <xs:attribute name="value" type="xs:double"/>
+    <xs:attribute name="ciLow" type="xs:double"/>
+    <xs:attribute name="ciHigh" type="xs:double"/>
+    <xs:attribute name="ciMethod" type="xs:string"/>
+    <xs:attribute name="ciLevel" type="xs:double"/>
+    <xs:attribute name="band" type="xs:string"/>
+    <xs:attribute name="core" type="xs:string"/>
+    <xs:attribute name="coreId" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="Breakdown">
+    <xs:sequence>
+      <xs:element name="dim" type="Dim" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="Dim">
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="value" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="Flag">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="id" type="xs:string" use="required"/>
+        <xs:attribute name="severity" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="Finding">
+    <xs:sequence>
+      <xs:element name="text" type="xs:string"/>
+      <xs:element name="explanation" type="xs:string"/>
+      <xs:element name="source" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="key" type="xs:string" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="evidence" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="dim" type="Dim" minOccurs="0" maxOccurs="unbounded"/>
+          </xs:sequence>
+          <xs:attribute name="metricId" type="xs:string"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+    <xs:attribute name="id" type="xs:string" use="required"/>
+    <xs:attribute name="template" type="xs:string"/>
+    <xs:attribute name="dimension" type="xs:string"/>
+    <xs:attribute name="testKey" type="xs:string"/>
+    <xs:attribute name="polarity" type="xs:string"/>
+    <xs:attribute name="severity" type="xs:string"/>
+    <xs:attribute name="key" type="xs:boolean"/>
+    <xs:attribute name="draft" type="xs:boolean"/>
+    <xs:attribute name="coreMetric" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="Comparison">
+    <xs:attribute name="a" type="xs:integer" use="required"/>
+    <xs:attribute name="b" type="xs:integer" use="required"/>
+    <xs:attribute name="scope" type="xs:string" use="required"/>
+    <xs:attribute name="key" type="xs:string" use="required"/>
+    <xs:attribute name="metricId" type="xs:string"/>
+    <xs:attribute name="testKey" type="xs:string"/>
+    <xs:attribute name="aValue" type="xs:double"/>
+    <xs:attribute name="bValue" type="xs:double"/>
+    <xs:attribute name="delta" type="xs:double"/>
+    <xs:attribute name="ciLow" type="xs:double"/>
+    <xs:attribute name="ciHigh" type="xs:double"/>
+    <xs:attribute name="pBoot" type="xs:double"/>
+    <xs:attribute name="mcnemarP" type="xs:double"/>
+    <xs:attribute name="significant" type="xs:boolean"/>
+  </xs:complexType>
+
+  <xs:complexType name="Sources">
+    <xs:sequence>
+      <xs:element name="source" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="key" type="xs:string" use="required"/>
+          <xs:attribute name="short" type="xs:string"/>
+          <xs:attribute name="url" type="xs:string"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+</xs:schema>

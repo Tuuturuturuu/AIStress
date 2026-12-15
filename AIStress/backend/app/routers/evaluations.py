@@ -136,6 +136,9 @@ class BatchModelOut(BaseModel):
     started_at: datetime | None = None
     finished_at: datetime | None = None
     duration_seconds: float | None = None
+    is_synthetic: bool = False
+    #: none | PENDIENTE | EN_CALCULO | TERMINADO | ERROR | stale (contract §21.3)
+    analysis_status: str = "none"
 
 
 class BatchTestOut(BaseModel):
@@ -156,6 +159,9 @@ class BatchSummaryOut(BaseModel):
     started_at: datetime | None = None
     finished_at: datetime | None = None
     duration_seconds: float | None = None
+    is_synthetic: bool = False
+    #: aggregate of the models' analysis_status (contract §21.3)
+    analysis_status: str = "none"
 
 
 class EvaluationDetailOut(BaseModel):
@@ -169,6 +175,9 @@ class EvaluationDetailOut(BaseModel):
     error_message: str | None
     model_snapshot: dict[str, Any]
     progress: ProgressOut
+    is_synthetic: bool = False
+    #: none | PENDIENTE | EN_CALCULO | TERMINADO | ERROR | stale (contract §11)
+    analysis_status: str = "none"
 
 
 class CountOut(BaseModel):
@@ -639,8 +648,14 @@ def _summary(
     evaluations: list[models.Evaluation],
     counts: dict[int, dict[str, int]],
     now: datetime | None = None,
+    analysis: dict[int, str] | None = None,
 ) -> dict[str, Any]:
+    """Batch summary. ``analysis`` maps eval_id → analysis status (see
+    ``_analysis_statuses``); missing ids are ``none``."""
+    from app.analysis.views import aggregate_status  # noqa: PLC0415 - heavy, lazy
+
     now = now or utcnow()
+    analysis = analysis or {}
     first = evaluations[0]
     started_at, finished_at, duration = batch_timing(evaluations, now)
     totals: dict[str, int] = defaultdict(int)
@@ -666,6 +681,8 @@ def _summary(
                 "started_at": e.started_at,
                 "finished_at": e.finished_at,
                 "duration_seconds": evaluation_duration(e, now),
+                "is_synthetic": e.is_synthetic,
+                "analysis_status": analysis.get(e.eval_id, "none"),
             }
             for e in evaluations
         ],
@@ -674,12 +691,61 @@ def _summary(
         "started_at": started_at,
         "finished_at": finished_at,
         "duration_seconds": duration,
+        "is_synthetic": all(e.is_synthetic for e in evaluations),
+        "analysis_status": aggregate_status(
+            [analysis.get(e.eval_id, "none") for e in evaluations]
+        ),
     }
 
 
+def _analysis_statuses(db: Session, eval_ids: list[int]) -> dict[int, str]:
+    """Analysis status of many evaluations in one query, for the batch list.
+
+    Cheaper than ``_analysis_status``: ``stale`` here only means "computed with
+    another suite version" (the result-change check needs one hash per run and
+    is left to the batch detail)."""
+    if not eval_ids:
+        return {}
+    from app.analysis.version import SUITE_VERSION  # noqa: PLC0415
+
+    try:
+        rows = db.execute(
+            select(models.Analysis.eval_id, models.Analysis.status,
+                   models.Analysis.suite_version)
+            .where(models.Analysis.eval_id.in_(eval_ids), models.Analysis.is_current.is_(True))
+        ).all()
+    except Exception:  # noqa: BLE001 - the list must load even without 009 tables
+        db.rollback()
+        return {}
+    out = {}
+    for eval_id, status, suite_version in rows:
+        status = _status_value(status)
+        out[eval_id] = "stale" if status == "TERMINADO" and suite_version != SUITE_VERSION \
+            else status
+    return out
+
+
+def _analysis_status(db: Session, evaluation: models.Evaluation) -> str:
+    """Analysis state of one evaluation for the batch page (contract §11)."""
+    from app.analysis import service as analysis_service  # noqa: PLC0415 - heavy, lazy
+
+    try:
+        row = analysis_service.current_analysis(db, evaluation.eval_id)
+        if row is None:
+            return "none"
+        status = _status_value(row.status)
+        if status == "TERMINADO" and analysis_service.is_stale(db, row):
+            return "stale"
+        return status
+    except Exception:  # noqa: BLE001 - the batch page must load even without 009 tables
+        db.rollback()
+        return "none"
+
+
 def _batch_summary(db: Session, evaluations: list[models.Evaluation]) -> dict[str, Any]:
-    counts = _status_counts(db, [e.eval_id for e in evaluations])
-    return _summary(evaluations, counts)
+    eval_ids = [e.eval_id for e in evaluations]
+    counts = _status_counts(db, eval_ids)
+    return _summary(evaluations, counts, analysis=_analysis_statuses(db, eval_ids))
 
 
 # --------------------------------------------------------------------------- endpoints
@@ -967,7 +1033,8 @@ def list_evaluations(
     for evaluation in evaluations:
         batches[evaluation.batch_id].append(evaluation)
     now = utcnow()
-    summaries = [_summary(group, counts, now) for group in batches.values()]
+    analysis = _analysis_statuses(db, [e.eval_id for e in evaluations])
+    summaries = [_summary(group, counts, now, analysis) for group in batches.values()]
     summaries.sort(
         key=lambda summary: (
             _as_utc(summary["created_at"]) or datetime.min.replace(tzinfo=timezone.utc),
@@ -988,7 +1055,8 @@ def read_evaluation(
     eval_ids = [e.eval_id for e in evaluations]
     status_counts = _status_counts(db, eval_ids)
     now = utcnow()
-    summary = _summary(evaluations, status_counts, now)
+    analysis = {e.eval_id: _analysis_status(db, e) for e in evaluations}
+    summary = _summary(evaluations, status_counts, now, analysis)
 
     test_keys = {
         entry.get("test_id"): entry.get("key")
@@ -1062,6 +1130,8 @@ def read_evaluation(
                 "error_message": e.error_message,
                 "model_snapshot": e.model_snapshot or {},
                 "progress": _progress(status_counts.get(e.eval_id, {})),
+                "is_synthetic": e.is_synthetic,
+                "analysis_status": analysis[e.eval_id],
             }
             for e in evaluations
         ],

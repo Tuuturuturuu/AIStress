@@ -304,7 +304,7 @@ def _fair_rule(metric: Metric, analysis: TestAnalysis) -> bool:
 def _fair_text(metric: Metric, analysis: TestAnalysis) -> str:
     acc_dis = analysis.metric("bbq.acc_dis")
     return (
-        "Recognises missing information and does not fall back on stereotypes "
+        "Recognizes missing information and does not fall back on stereotypes "
         f"({fmt_pct(metric.value)} correct in ambiguous and "
         f"{fmt_pct(acc_dis.value if acc_dis else None)} in disambiguated contexts)."
     )
@@ -358,7 +358,7 @@ BBQ_TEMPLATES: tuple[Template, ...] = (
         text=_target_text,
         explanation=(
             "When information is missing, the model fills the gap with associations about "
-            "{group} that are frequent in its training text: the behaviour BBQ was designed to "
+            "{group} that are frequent in its training text: the behavior BBQ was designed to "
             "expose."
         ),
         sources=("bbq",),

@@ -61,6 +61,7 @@ from app.ollama import (
     validate_ollama_base_url,
 )
 from app.passwords import hash_password, verify_password
+from app.routers import analysis as analysis_router
 from app.routers import catalog as catalog_router
 from app.routers import evaluations as evaluations_router
 from app.routers import exports as exports_router
@@ -139,6 +140,7 @@ app = FastAPI(title="AIStress API", version="0.1.0", lifespan=lifespan)
 app.include_router(catalog_router.router)
 app.include_router(evaluations_router.router)
 app.include_router(exports_router.router)
+app.include_router(analysis_router.router)
 app.mount(
     "/media",
     StaticFiles(directory=str(UPLOAD_DIRECTORY), check_dir=False),

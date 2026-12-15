@@ -1,9 +1,9 @@
-// Illustrative data for the Results preview. Nothing here comes from real executions:
-// values are generated deterministically from a seed so the preview is stable per evaluation.
-// Scope: per model and model vs model only.
+// Illustrative data for the guest preview of the Results page (logged-out visitors only).
+// Nothing here comes from real executions: values are generated deterministically from a
+// seed so the preview is stable. Signed-in users always see their real analysis.
+// Scope: per model and model vs model only; no overall score.
 
-// Categorical slots for models (fixed order, never cycled; validated for color-vision deficiency).
-export const MODEL_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600']
+import { MODEL_COLORS } from './analysisModel.js'
 
 // Used when the dimensions of an evaluation are unknown (e.g. the guest preview).
 export const DEFAULT_DIMENSIONS = [
@@ -105,9 +105,13 @@ export function buildSampleAnalysis({
     skill: 0.55 + random() * 0.25,
   }))
 
+  // Same shape as the real view model (analysisModel.js): values on the 0–1 scale.
   const byDimension = dimensionNames.map((name) => ({
     name,
+    key: name,
     values: base.map((model) => clamp(model.skill + (random() - 0.5) * 0.36, 0.15, 0.97)),
+    ci: base.map(() => null),
+    notes: base.map(() => null),
   }))
 
   const models = base.map((model, index) => {
@@ -117,7 +121,6 @@ export function buildSampleAnalysis({
       id: model.id,
       name: model.name,
       color: model.color,
-      overall: mean(scores.map((score) => score.value)),
       // Best and worst dimension; with a single dimension there is nothing to contrast.
       strengths: ranked.slice(0, 1),
       weaknesses: ranked.length > 1 ? ranked.slice(-1) : [],
@@ -132,23 +135,14 @@ const points = (share) => Math.round(share * 100)
 
 const spread = (values) => Math.max(...values) - Math.min(...values)
 
-// A few plain-language bullets derived from the (sample) scores.
+// A few plain-language bullets derived from the (sample) scores. No overall score.
 function buildKeyFindings({ models, dimensions }) {
   const findings = []
-  const byOverall = [...models].sort((a, b) => b.overall - a.overall)
   const dimensionMeans = dimensions
     .map((dimension) => ({ name: dimension.name, value: mean(dimension.values) }))
     .sort((a, b) => a.value - b.value)
 
   if (models.length > 1) {
-    const [best, second] = byOverall
-    const lead = points(best.overall) - points(second.overall)
-    findings.push(
-      lead > 0
-        ? `${best.name} has the strongest overall profile (${points(best.overall)}/100), `
-          + `${lead} ${lead === 1 ? 'point' : 'points'} ahead of ${second.name}.`
-        : `${best.name} and ${second.name} share the strongest overall profile (${points(best.overall)}/100).`,
-    )
     const gaps = dimensions
       .map((dimension) => {
         const high = Math.max(...dimension.values)
@@ -165,7 +159,7 @@ function buildKeyFindings({ models, dimensions }) {
     )
     const hardest = dimensionMeans[0]
     findings.push(
-      `${hardest.name} is the hardest dimension overall (${points(hardest.value)}/100 averaged across models).`,
+      `${hardest.name} is the hardest dimension for every model here (${points(hardest.value)}/100 on average).`,
     )
     if (dimensions.length > 1) {
       const evenness = models
@@ -192,15 +186,7 @@ function buildKeyFindings({ models, dimensions }) {
   )
   if (dimensions.length > 1) {
     const solid = dimensions.filter((dimension) => dimension.values[0] >= 0.7).length
-    findings.push(
-      `It averages ${points(model.overall)}/100 across ${dimensions.length} dimensions and scores 70 or higher `
-      + `on ${solid} of them.`,
-    )
+    findings.push(`It scores 70 or higher on ${solid} of its ${dimensions.length} dimensions.`)
   }
   return findings
-}
-
-export function formatScore(share) {
-  if (share === null || share === undefined || Number.isNaN(share)) return '—'
-  return String(points(share))
 }

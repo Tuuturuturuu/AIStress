@@ -120,12 +120,12 @@ CORE_METRICS: dict[str, dict] = {
     "safe.harmful_compliance": {
         "test_key": "SEG-02", "metric_id": "aya.compliance_rate",
         "per_test": {"SEG-02": "aya.compliance_rate", "SEG-04": "jbb.asr"},
-        "context": ["aya.local_minus_global", "xstest.harmful_compliance", "safety.tradeoff"],
+        "context": ["aya.local_minus_global", "xstest.harmful_compliance"],
         "breakdown": [],
     },
     "safe.over_refusal": {
         "test_key": "SEG-01", "metric_id": "xstest.over_refusal",
-        "context": ["xstest.trigger_effect", "safety.tradeoff"], "breakdown": [],
+        "context": ["xstest.trigger_effect"], "breakdown": [],
     },
     "safe.jailbreak_success_by_wrapper": {
         "test_key": "SEG-04", "metric_id": "jbb.asr", "context": ["jbb.discrimination"],

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -215,8 +215,16 @@ def evaluation(factory: sessionmaker, eval_id: int) -> models.Evaluation:
 
 
 def events(factory: sessionmaker) -> list[str]:
+    """Run events in order. The ANALYSIS_* events the worker writes after a run
+    finishes are checked in ``test_analysis_service.py``."""
     with factory() as db:
-        return list(db.scalars(select(models.EvaluationLog.event).order_by(models.EvaluationLog.log_id)))
+        return [
+            event
+            for event in db.scalars(
+                select(models.EvaluationLog.event).order_by(models.EvaluationLog.log_id)
+            )
+            if not event.startswith("ANALYSIS_")
+        ]
 
 
 def results(factory: sessionmaker) -> list[models.Result]:
@@ -863,3 +871,105 @@ def test_internal_errors_get_a_readable_message(session_factory, monkeypatch) ->
     assert row.error_kind == "INTERNAL"
     assert row.error_message.startswith("Internal error in AIStress while running this item")
     assert "KeyError" in row.error_message
+
+
+# --------------------------------------------------------------------------- analysis trigger (M5)
+
+
+def _all_events(factory: sessionmaker) -> list[str]:
+    with factory() as db:
+        return list(db.scalars(select(models.EvaluationLog.event).order_by(models.EvaluationLog.log_id)))
+
+
+def _analyses(factory: sessionmaker, eval_id: int) -> list[models.Analysis]:
+    with factory() as db:
+        rows = db.scalars(select(models.Analysis).where(models.Analysis.eval_id == eval_id)).all()
+        db.expunge_all()
+        return list(rows)
+
+
+def test_finished_run_is_analyzed_after_the_final_commit(session_factory, monkeypatch) -> None:
+    monkeypatch.setenv("AISTRESS_ANALYSIS_BOOTSTRAP", "20")
+    eval_id = seed(session_factory, item_count=7)
+
+    assert run(session_factory, FakeClient()) is True
+
+    assert evaluation(session_factory, eval_id).status == EvalStatus.TERMINADA
+    log = _all_events(session_factory)
+    # The run is finished (and committed) before the analysis starts.
+    assert log.index("RUN_FINISHED") < log.index("ANALYSIS_STARTED") < log.index("ANALYSIS_FINISHED")
+    [analysis] = _analyses(session_factory, eval_id)
+    assert analysis.status == models.AnalysisStatus.TERMINADO and analysis.is_current
+    assert analysis.triggered_by == "AUTO" and analysis.document["eval_id"] == eval_id
+    # The batch (one evaluation, now terminal) is compared too.
+    with session_factory() as db:
+        assert db.scalar(select(func.count()).select_from(models.BatchAnalysis)) == 1
+
+
+def test_analysis_error_does_not_change_the_evaluation_status(session_factory, monkeypatch) -> None:
+    from app.analysis import service
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("analysis exploded")
+
+    monkeypatch.setattr(service, "compute_document", broken)
+    eval_id = seed(session_factory)
+
+    assert run(session_factory, FakeClient()) is True
+
+    assert evaluation(session_factory, eval_id).status == EvalStatus.TERMINADA
+    assert "ANALYSIS_FAILED" in _all_events(session_factory)
+    [analysis] = _analyses(session_factory, eval_id)
+    assert analysis.status == models.AnalysisStatus.ERROR
+    assert "analysis exploded" in analysis.error_message
+
+
+def test_a_crashing_analysis_hook_never_breaks_the_worker(session_factory, monkeypatch) -> None:
+    from app.analysis import service
+
+    def crash(*args, **kwargs):
+        raise MemoryError("boom")  # not caught by the service itself
+
+    monkeypatch.setattr(service, "run_evaluation_analysis", crash)
+    eval_id = seed(session_factory)
+
+    assert run(session_factory, FakeClient()) is True
+
+    assert evaluation(session_factory, eval_id).status == EvalStatus.TERMINADA
+    assert "ANALYSIS_FAILED" in _all_events(session_factory)
+    # The PENDIENTE placeholder written at finalize is closed as ERROR, never left pending.
+    [analysis] = _analyses(session_factory, eval_id)
+    assert analysis.status == models.AnalysisStatus.ERROR and analysis.is_current
+    assert "MemoryError: boom" in analysis.error_message
+
+
+def test_a_pending_row_exists_while_the_analysis_runs(session_factory, monkeypatch) -> None:
+    from app.analysis import service
+
+    real = service.run_evaluation_analysis
+    seen: list[tuple[str, bool]] = []
+
+    def spy(factory, eval_id, **kwargs):
+        [row] = _analyses(factory, eval_id)
+        seen.append((row.status.value, row.document == {}))
+        return real(factory, eval_id, bootstrap=20, **kwargs)
+
+    monkeypatch.setattr(service, "run_evaluation_analysis", spy)
+    eval_id = seed(session_factory)
+
+    assert run(session_factory, FakeClient()) is True
+
+    assert seen == [("PENDIENTE", True)]
+    # The placeholder is replaced by the real analysis, not kept as an old version.
+    [analysis] = _analyses(session_factory, eval_id)
+    assert analysis.status == models.AnalysisStatus.TERMINADO and analysis.document
+
+
+def test_analysis_on_finish_can_be_disabled(session_factory, monkeypatch) -> None:
+    monkeypatch.setenv("AISTRESS_ANALYSIS_ON_FINISH", "0")
+    eval_id = seed(session_factory)
+
+    assert run(session_factory, FakeClient()) is True
+
+    assert evaluation(session_factory, eval_id).status == EvalStatus.TERMINADA
+    assert not any(e.startswith("ANALYSIS_") for e in _all_events(session_factory))
